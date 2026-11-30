@@ -1,0 +1,21 @@
+# Build output
+/build/
+/out/
+compile_commands.json
+
+# Editors / OS
+.vscode/
+.idea/
+.cache/
+.DS_Store
+*.swp
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Large market data files: never commit these (ITCH samples are several GB)
+/data/
+*.itch
+*.gz

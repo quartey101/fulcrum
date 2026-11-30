@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: ${{ matrix.compiler }} / ${{ matrix.preset }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+        preset: [debug-asan, tsan, release]
+    steps:
+      - uses: actions/checkout@v4
+
+      # libclang-rt-18-dev provides Clang's ASan/UBSan/TSan runtime libraries;
+      # without it Clang sanitizer builds fail at link time.
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build g++-13 clang-18 libclang-rt-18-dev
+
+      - name: Select compiler
+        run: |
+          if [ "${{ matrix.compiler }}" = "gcc" ]; then
+            echo "CC=gcc-13" >> "$GITHUB_ENV"; echo "CXX=g++-13" >> "$GITHUB_ENV"
+          else
+            echo "CC=clang-18" >> "$GITHUB_ENV"; echo "CXX=clang++-18" >> "$GITHUB_ENV"
+          fi
+
+      # Ubuntu 24.04 kernels randomize mmap with more entropy than TSan's
+      # fixed shadow-memory layout tolerates ("unexpected memory mapping").
+      - name: Lower ASLR entropy for TSan
+        if: matrix.preset == 'tsan'
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
+      - name: Configure, build, test
+        run: cmake --workflow --preset ${{ matrix.preset }}
+
+      # Proves the benchmark binary runs. CI runners are shared, noisy VMs:
+      # these numbers are never reported anywhere.
+      - name: Benchmark smoke run
+        if: matrix.preset == 'release'
+        run: ./build/release/bench/fulcrum_bench --benchmark_min_time=0.01s
+
+  macos:
+    name: apple-clang / debug-asan
+    runs-on: macos-14   # Apple Silicon, matches the main dev machine
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: brew install ninja
+      - name: Configure, build, test
+        run: cmake --workflow --preset debug-asan

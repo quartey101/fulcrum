@@ -1,0 +1,66 @@
+cmake_minimum_required(VERSION 3.25)
+
+project(fulcrum
+    VERSION 0.1.0
+    DESCRIPTION "Fulcrum: high-performance quantitative trading & risk engine"
+    LANGUAGES CXX)
+
+# ---------------------------------------------------------------------------
+# Language standard. Set per-target below via cxx_std_20 as well, but these
+# globals make FetchContent'd dependencies agree with us.
+# ---------------------------------------------------------------------------
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)          # -std=c++20, not -std=gnu++20
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)  # for clangd / clang-tidy
+
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+
+option(FULCRUM_BUILD_TESTS      "Build unit tests"                    ON)
+option(FULCRUM_BUILD_BENCHMARKS "Build benchmarks"                    ON)
+option(FULCRUM_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
+option(FULCRUM_NATIVE_ARCH      "Tune for the build machine's CPU"    OFF)
+set(FULCRUM_SANITIZER "" CACHE STRING
+    "Sanitizer set: '', 'address;undefined', or 'thread'")
+
+# Order matters: sanitizer flags are applied globally BEFORE dependencies are
+# fetched so GoogleTest/Benchmark are instrumented too (required for TSan to
+# avoid false positives from uninstrumented code).
+include(Sanitizers)
+include(Warnings)
+include(NativeArch)
+include(Dependencies)
+
+# ---------------------------------------------------------------------------
+# Core library. Every test and benchmark links this one target, so tests and
+# benchmarks always exercise the exact same compiled code.
+# ---------------------------------------------------------------------------
+add_library(fulcrum_core STATIC
+    src/core/build_info.cpp
+)
+add_library(fulcrum::core ALIAS fulcrum_core)
+
+target_include_directories(fulcrum_core PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+target_compile_features(fulcrum_core PUBLIC cxx_std_20)
+fulcrum_set_warnings(fulcrum_core)
+fulcrum_apply_native_arch(fulcrum_core)
+
+# Record exactly how this binary was built. Benchmarks print this so every
+# reported number carries its compiler, flags and build type.
+target_compile_definitions(fulcrum_core PRIVATE
+    FULCRUM_COMPILER_ID="${CMAKE_CXX_COMPILER_ID}"
+    FULCRUM_COMPILER_VERSION="${CMAKE_CXX_COMPILER_VERSION}"
+    FULCRUM_BUILD_TYPE="$<CONFIG>"
+    FULCRUM_SANITIZER_DESC="${FULCRUM_SANITIZER_CSV}"
+    FULCRUM_NATIVE_FLAG="${FULCRUM_NATIVE_FLAG}"
+    FULCRUM_SYSTEM="${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}")
+
+if(FULCRUM_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
+
+if(FULCRUM_BUILD_BENCHMARKS)
+    add_subdirectory(bench)
+endif()

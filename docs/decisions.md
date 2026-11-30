@@ -1,0 +1,60 @@
+# Design decisions
+
+Each entry: the decision, why, and the trade-off an interviewer would probe.
+
+## D1. Prices are int64 ticks, 1 tick = $0.0001
+
+- **Why:** exact equality for price-level lookup; bit-identical arithmetic across
+  compilers (required for deterministic replay); matches Nasdaq ITCH 5.0's
+  4-implied-decimal price encoding, so the parser does no rescaling.
+- **Trade-off:** every boundary to the outside world (reports, Python, pricing
+  models that work in doubles) needs an explicit conversion. Pricing math runs in
+  `double`; conversion to ticks happens once, at the point a quote becomes an order.
+
+## D2. Qty uint32, OrderId uint64, Timestamp uint64 ns
+
+- **Why:** quantity can't be negative; 2^64 ids and ns never wrap in practice.
+- **Trade-off:** unsigned arithmetic wraps silently (`3u - 5u` is about 4.29e9), so
+  quantity subtraction must be guarded. `-Wsign-conversion` is on to catch mixes.
+
+## D3. Correctness first, optimize later with measurements
+
+- Simple book first (sorted levels, FIFO per level, hash map for cancel), checked
+  against a naive reference book. Optimizations come in Phase 6, one at a time,
+  each re-measured.
+
+## D4. Trades execute at the resting order's price
+
+## D5. Modify that increases size or changes price loses queue priority; size-only reduction keeps it
+
+## D6. Single-threaded, deterministic core; events ordered by (timestamp, seq)
+
+- Concurrency only at pipeline edges (parser thread -> SPSC queue -> engine thread).
+  Replay skips the queue and must produce byte-identical output.
+
+## D7. Sanitizers applied globally, warnings per target
+
+- **Why:** TSan needs every linked object instrumented, including GoogleTest, or it
+  reports false positives. Warnings stay per-target so third-party code can't break
+  our `-Werror` build.
+
+## D8. Benchmark numbers only from a documented Linux machine
+
+- macOS has no `perf`, no hard core pinning, and Apple Silicon mixes P- and E-cores.
+  CI runners are shared VMs. Neither produces quotable latency numbers.
+
+## D9. Third-party headers are SYSTEM headers
+
+- `FetchContent_Declare(... SYSTEM)` puts GoogleTest/Benchmark headers on `-isystem`,
+  so compiler upgrades that add new warnings (e.g. Clang 21's `-Wcharacter-conversion`
+  firing inside GoogleTest) cannot break our `-Werror` build through an `#include`.
+
+## D10. Sanitizer runtime must match the OS
+
+- Apple Command Line Tools 16.4 on macOS 27 made every ASan binary hang at startup
+  (test discovery timed out). The ASan runtime ships with the compiler and makes
+  assumptions about the OS memory layout. Fix: update the Command Line Tools to the
+  OS's generation (27.2). Diagnosis: an empty `int main(){}` built with
+  `-fsanitize=address` hung too, which isolated it from project code.
+- Test discovery timeout raised from 5 s to 60 s so a slow first launch (macOS
+  scans new binaries) is not mistaken for a failure; a true hang still fails.
