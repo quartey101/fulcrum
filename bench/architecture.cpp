@@ -1,13 +1,13 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <future>
 #include <iostream>
 #include <list>
 #include <memory_resource>
 #include <mutex>
 #include <stdexcept>
 #include <thread>
-#include <vector>
 
 #include "fulcrum/book.hpp"
 
@@ -56,17 +56,20 @@ struct SingleProducerQueue {
 template <class Queue>
 std::uint64_t transfer() {
     Queue q;
-    std::jthread producer([&] {
+    std::thread producer([&] {
         for (OrderId i = 1; i <= count; ++i)
             while (!q.push(i)) std::this_thread::yield();
     });
     std::uint64_t sum = 0;
+    bool ordered = true;
     for (OrderId i = 1; i <= count; ++i) {
         OrderId x{};
         while (!q.pop(x)) std::this_thread::yield();
-        if (x != i) throw std::logic_error("wrong FIFO sequence");
+        if (x != i) ordered = false;
         sum += x;
     }
+    producer.join();
+    if (!ordered) throw std::logic_error("wrong FIFO sequence");
     return sum;
 }
 
@@ -97,14 +100,13 @@ std::uint64_t instruments(bool parallel) {
         }
         sums[index] = total;
     };
-    {
-        std::vector<std::jthread> threads;
-        for (std::size_t i = 0; i < sums.size(); ++i) {
-            if (parallel)
-                threads.emplace_back(run, i);
-            else
-                run(i);
-        }
+    if (parallel) {
+        std::array<std::future<void>, 4> workers;
+        for (std::size_t i = 0; i < workers.size(); ++i)
+            workers[i] = std::async(std::launch::async, run, i);
+        for (auto& worker : workers) worker.get();
+    } else {
+        for (std::size_t i = 0; i < sums.size(); ++i) run(i);
     }
     return sums[0] + sums[1] + sums[2] + sums[3];
 }

@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation
 import io
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic, sleep
 
 from playwright.sync_api import sync_playwright
 
@@ -27,15 +28,23 @@ def check(page, report, research, evidence, dest):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_default_timeout(8000)
+    # WebKit offline emulation blocks file: navigation too. Block only external requests.
+    page.route("http://**/*", lambda route: route.abort())
+    page.route("https://**/*", lambda route: route.abort())
     page.goto(report.resolve().as_uri())
     page.emulate_media(reduced_motion="reduce")
     select = page.select_option
     click = page.click
+    last_export = 0.0
     count = 0
     total = 0
 
     def download(name, expected, button="#export", schema=None):
-        nonlocal count, total
+        nonlocal count, total, last_export
+        # Pace genuine file transfers separately from DOM readiness checks.
+        sleep(max(0, last_export + 0.55 - monotonic()))
+        print(f"Testing {name}", flush=True)
+        last_export = monotonic()
         with page.expect_download() as pending:
             click(button)
         file = pending.value
@@ -91,23 +100,29 @@ def check(page, report, research, evidence, dest):
     select("#metric", "spot")
     assert page.is_hidden("#pairLine")
     if page.is_visible("#tab1"):
-        click("#tab1")
         positions = read(evidence / "positions.csv")
         for index, event in enumerate(dict.fromkeys(r["event"] for r in positions)):
+            if index % 8 == 0:
+                page.reload()
+                click("#tab1")
             select("#portfolioTime", str(index))
             download(f"holdings-event-{event}", [p for p in positions if p["event"] == event])
+        page.reload()
         click("#tab2")
         quotes = read(evidence / "surface.csv")
         for days in dict.fromkeys(r["days"] for r in quotes):
             page.get_by_role("button", name=days+"d", exact=True).click()
             download(f"surface-{days}d", [q for q in quotes if q["days"] == days])
+        page.reload()
         click("#tab3")
         policies = read(evidence / "hedge-summary.csv")
         for i, regime in enumerate(dict.fromkeys(r["regime"] for r in policies)):
             click(f"#markets button:nth-child({i+1})")
             download(f"regime-{regime}", [p for p in policies if p["regime"] == regime])
-    click("#tab4")
     for i, code in enumerate(bands):
+        if i % 2 == 0:
+            page.reload()
+            click("#tab4")
         select("#ledgerBand", str(i))
         rows = sessions[i]
         for j, mode in enumerate(["all", "fills", "risk"]):
@@ -149,7 +164,7 @@ if __name__ == "__main__":
     with sync_playwright() as playwright, TemporaryDirectory() as folder:
         browser = getattr(playwright, args.browser).launch()
         try:
-            check(browser.new_page(accept_downloads=True, offline=True),
+            check(browser.new_page(accept_downloads=True),
                   args.report or args.research / "Fulcrum.html", args.research, args.evidence, Path(folder))
         finally:
             browser.close()
