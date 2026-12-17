@@ -6,7 +6,7 @@ on:
   pull_request:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -19,7 +19,7 @@ jobs:
         compiler: [gcc, clang]
         preset: [debug-asan, tsan, release]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       # libclang-rt-18-dev provides Clang's ASan/UBSan/TSan runtime libraries;
       # without it Clang sanitizer builds fail at link time.
@@ -55,7 +55,7 @@ jobs:
     name: apple-clang / debug-asan
     runs-on: macos-15   # Apple Silicon, matches the main dev machine
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install toolchain
         run: brew install ninja
       - name: Configure, build, test
@@ -68,8 +68,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Build the replay and generate all six views
@@ -88,7 +88,7 @@ jobs:
         if: success() || failure()
         run: python tests/download_test.py --browser webkit --evidence examples/evidence
       - name: Package standalone dashboard
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Fulcrum-Trading-Desk
           path: out/research/Fulcrum.html
