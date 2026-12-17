@@ -1,0 +1,38 @@
+{
+  "neural": {
+    "rmse": 0.15002786006352847,
+    "worst": 0.30132308760945037,
+    "bound_violations": 3,
+    "median_ns_batch_1": 26500.0,
+    "median_ns_batch_32": 46291.5,
+    "median_ns_batch_192": 113833.0
+  },
+  "polynomial": {
+    "rmse": 0.13735250741320357,
+    "worst": 0.28338025132145717,
+    "bound_violations": 0,
+    "median_ns_batch_1": 29479.5,
+    "median_ns_batch_32": 30791.0,
+    "median_ns_batch_192": 38625.0
+  },
+  "linear": {
+    "rmse": 0.15125420256996497,
+    "worst": 0.5941538478978157,
+    "bound_violations": 0,
+    "median_ns_batch_1": 3250.0,
+    "median_ns_batch_32": 8375.0,
+    "median_ns_batch_192": 67000.0
+  },
+  "out_of_domain": {
+    "blocked": 32,
+    "raw_neural_rmse": 6.0120528423839446
+  },
+  "mean_reference_se": 0.046274000729201785,
+  "train_validation_test": [
+    768,
+    128,
+    192
+  ],
+  "torch": "2.15.0",
+  "seed": 42
+}

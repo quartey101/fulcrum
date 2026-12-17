@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fulcrum — Trading desk</title>
+<style>__STYLES__</style></head>
+<body>
+<div class="shell">
+<aside>
+ <div class="brand"><div class="logo" data-logo></div><span><b>Fulcrum</b><small>Options desk</small></span><button class="circle" title="View methodology" aria-label="View methodology" onclick="tab(5)" data-icon="info"></button></div>
+ <div id="mobilebrand"><div class="logo" data-logo></div> Fulcrum</div>
+ <div class="rail">
+  <label class="find"><span data-icon="search"></span><input type="search" id="search" aria-label="Search sections" placeholder="Search sections…"></label>
+  <nav id="tabs" aria-label="Workspace">
+   <button class="navrow" id="tab0" title="Dashboard" aria-label="Dashboard" onclick="tab(0)" aria-pressed="true"><span class="ico" data-icon="grid"></span> Dashboard <span class="go" data-icon="right"></span></button>
+   <button class="navrow" id="tab1" title="Portfolio risk" aria-label="Portfolio risk" onclick="tab(1)" hidden><span class="ico" data-icon="shield"></span> Portfolio risk <span class="go" data-icon="right"></span></button>
+   <button class="navrow" id="tab2" title="Pricing models" aria-label="Pricing models" onclick="tab(2)" hidden><span class="ico" data-icon="cube"></span> Pricing models <span class="go" data-icon="right"></span></button>
+   <button class="navrow" id="tab3" title="Hedge studies" aria-label="Hedge studies" onclick="tab(3)" hidden><span class="ico" data-icon="flask"></span> Hedge studies <span class="go" data-icon="right"></span></button>
+   <button class="navrow" id="tab4" title="Event ledger" aria-label="Event ledger" onclick="tab(4)"><span class="ico" data-icon="list"></span> Event ledger <span class="go" data-icon="right"></span></button>
+   <button class="navrow" id="tab5" title="Methodology" aria-label="Methodology" onclick="tab(5)"><span class="ico" data-icon="book"></span> Methodology <span class="go" data-icon="right"></span></button>
+  </nav><small id="empty" hidden>No matching section</small>
+ </div>
+ <div class="sideplay">
+   <div class="player">
+    <div class="row"><b>Session replay</b><button class="circle dark" aria-label="Play replay" id="play" onclick="playback()" data-icon="play"></button></div>
+    <div class="playerTime" id="playerTime"></div>
+    <small id="eventNo"></small>
+    <input type="range" min="0" id="scrub" aria-label="Replay event">
+   </div>
+   <div class="bottom"><button onclick="seek(0)" title="First event" aria-label="First event" data-icon="restart"></button>
+    <button aria-label="Previous event" onclick="seek(at-1)" data-icon="prev"></button><button aria-label="Next event" onclick="seek(at+1)" data-icon="next"></button>
+    <select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
+ </div>
+ <div class="status"><span data-icon="shield"></span> Simulation only</div>
+</aside>
+<main>
+<div id="exportNotice" hidden>
+ <span id="exportStatus" role="status"></span>
+ <button onclick="showCSV()">View CSV</button>
+ <button aria-label="Dismiss export notice" onclick="$('exportNotice').hidden=true">×</button>
+</div>
+<dialog id="csvDialog" aria-labelledby="csvName">
+ <form method="dialog" class="row"><b id="csvName"></b><button class="circle" aria-label="Close CSV preview">×</button></form>
+ <textarea id="csvText" aria-label="CSV contents" readonly></textarea>
+ <div class="row"><small>Copy the data if downloads are blocked.</small><button class="dark" onclick="$('csvText').select()">Select all</button></div>
+</dialog>
+<div class="topbar">
+ <span class="labname" id="source"></span>
+ <div class="actions">
+ <button class="theme" id="theme" data-icon="moon" aria-label="Dark mode" aria-pressed="false" onclick="theme()"></button>
+ <button id="reset" aria-label="Reset view" title="Reset view" onclick="resetView()"><span data-icon="restart"></span><span>Reset</span></button>
+ <button id="export" class="circle" onclick="exportPage()" title="Export CSV" aria-label="Export current view as CSV" data-icon="download"></button>
+ <button class="circle dark" id="run" aria-label="Play session" title="Play session" onclick="playback()" data-icon="play"></button>
+ </div>
+</div>
+<div id="page1" class="workspace" hidden>
+ <div class="head"><h1>Portfolio risk</h1></div>
+ <div class="toolsRow">
+  <div class="buttons" id="riskMode" aria-label="Exposure measure"></div>
+  <label>Portfolio event <select id="portfolioTime" onchange="positions()"></select></label>
+ </div>
+ <div class="feature">
+  <section class="panel">
+   <div class="blocktitle"><div><small id="riskCaption"></small><h2>Position exposure</h2></div><span class="flag" id="riskCount"></span></div>
+   <div class="exposureMap" id="exposureMap"></div>
+   <div class="row"><small><i class="key mint"></i>Positive <i class="key"></i>Negative</small><small id="riskUnits"></small></div>
+  </section>
+  <div class="sideSummary"><div class="hero" id="equity"></div><div class="readings" id="riskCells"></div></div>
+ </div>
+ <section id="positionPanel"><div class="blocktitle"><div><small id="riskEvent"></small><h2>Positions by event</h2></div><button class="circle" data-icon="download" onclick="exportPage()" aria-label="Download positions"></button></div>
+ <div class="scroll" id="holdings"></div><div id="attribution" class="ribbon"></div></section>
+ <section><div class="blocktitle"><div><small>End of session</small><h2>Loss estimates</h2></div><span class="flag" id="confidence"></span></div>
+ <p id="riskSource"></p><div class="scroll" id="tails"></div>
+ <small>VaR is a loss quantile. Expected shortfall averages the worst tail mass. Neither bounds possible losses.</small></section>
+ <section><div class="blocktitle"><div><small>End of session</small><h2>Joint shocks</h2></div><span id="factorVol" class="tag"></span></div>
+ <div class="scroll" id="shocks"></div><small>Positive values are losses. The approximation uses delta, gamma, vega and rho. All scenarios are hypothetical.</small></section>
+</div>
+<div id="page2" class="workspace" hidden>
+ <div class="head"><h1>Pricing models</h1></div>
+ <div class="toolsRow"><div id="tenors" class="buttons" aria-label="Days to expiry"></div><select hidden aria-label="Days to expiry" id="maturity" onchange="smile()"></select><small>Days to expiry</small></div>
+ <div class="feature">
+  <section class="panel">
+   <div class="blocktitle"><div><small>Implied volatility by strike</small><h2>Volatility smile</h2></div><span class="flag">Synthetic</span></div>
+   <svg id="smile" viewBox="0 0 560 180" role="img" aria-label="Implied volatility by strike"></svg>
+   <div class="row"><small><i class="key"></i>Total variance interpolation</small><small id="quoteLegend"></small></div>
+  </section>
+  <div class="sideSummary">
+   <div class="hero" id="premium"></div>
+   <div class="sliderCard"><div class="row"><label for="strike">Strike price</label><b id="strikeValue"></b></div>
+    <input type="range" id="strike" min="0" max="16" value="8" oninput="smile()">
+    <div class="row"><small>$80</small><small>Spot $100</small><small>$120</small></div>
+   </div>
+  </div>
+ </div>
+ <section id="validationPanel"><div class="blocktitle"><div><small>European options</small><h2>QuantLib comparison</h2></div><span id="caseCount" class="flag"></span></div>
+ <p id="gridCheck"></p><div class="ribbon" id="greekErrors"></div></section>
+ <section><div class="blocktitle"><div><small>30 seeds per path count</small><h2>Monte Carlo convergence</h2></div><div class="buttons" id="samplers" aria-label="Sampling method"></div></div>
+ <div class="scroll" id="convergence"></div><small>Plain and paired methods use equal payoff counts. Coverage is the fraction of 95% intervals containing the analytical value.</small></section>
+ <section><div class="blocktitle"><div><small>Held-out predictions</small><h2>Asian call approximation</h2></div><span class="tag">Research only</span></div><div class="scroll" id="neural"></div><p id="decision"></p></section>
+</div>
+<div id="page3" class="workspace" hidden>
+ <div class="head"><h1>Hedge studies</h1></div>
+ <div class="toolsRow"><div class="buttons" id="markets" aria-label="Market regime"></div><select hidden id="regime" aria-label="Market regime" onchange="regimes()"></select><small>12 paths per regime</small></div>
+ <div class="feature">
+  <section class="panel">
+   <div class="blocktitle"><div><small>Seven policies</small><h2>Policy comparison</h2></div>
+   <select id="studyMetric" aria-label="Comparison metric" onchange="regimes()"><option value="turnover">Shares traded</option><option value="fees">Fees</option><option value="time_rms_delta">RMS delta</option><option value="max_drawdown">Max drawdown</option></select></div>
+   <div class="studyBars" id="studyBars"></div>
+   <small>Select a bar to inspect that policy’s average across all 12 paths.</small>
+  </section>
+  <div class="sideSummary"><div class="hero" id="studyPnl"></div><div class="readings" id="studySummary"></div></div>
+ </div>
+ <section id="studyDetail"><div class="blocktitle"><div><small id="regimeName"></small><h2>Execution and exposure</h2></div><button class="circle" aria-label="Download policy results" onclick="exportPage()" data-icon="download"></button></div>
+ <div class="scroll" id="results"></div><p id="tradeoff"></p></section>
+ <section><h2>Reading the comparison</h2><p>Each policy receives the same inputs within a seed. Stock fees are $0.005 per share. Time-weighted delta gives more weight to exposure held for longer. Marked P&amp;L includes open inventory. Customer trade direction is random and fills can differ as controls bind. The delayed regime uses the first available event at least one second after a hedge request.</p></section>
+</div>
+<div id="page0">
+<div class="head"><h1>Trading overview</h1></div>
+<div class="policies"><div class="switch"><div class="buttons" id="bands" aria-label="Select hedge band"></div><button class="circle" aria-label="Hedge band definitions" title="Hedge band definitions" data-icon="settings" onclick="tab(5)"></button></div><small id="subtitle"></small></div>
+<div class="desk">
+<section id="activity">
+ <div class="scene">
+  <img id="skyline" src="data:image/png;base64,__MARKET__" alt="">
+  <div class="row"><span class="sessionFlag" id="state">Replay</span>
+  <button class="circle" onclick="focusSpot()" title="Inspect spot price" aria-label="Inspect spot price" data-icon="expand"></button></div>
+  <div class="marketReadout"><span>Spot price</span><strong id="spot"></strong>
+    <svg id="dial" viewBox="0 0 200 45" aria-hidden="true"></svg>
+    <div class="row"><span id="point"></span><span id="deltaNow"></span></div>
+  </div>
+ </div>
+ <div class="execution">
+  <div class="blocktitle"><div><small>European call · $100 strike</small><h2>Execution activity</h2></div>
+   <select id="fillType" aria-label="Fill activity" onchange="activity(+this.value)"><option value="0">Hedges</option><option value="1">Options</option></select>
+  </div>
+  <div class="inside">
+   <div id="metrics"></div>
+   <div class="flow">
+    <div class="row"><span id="totalFills"></span><span class="cap" id="peak"></span></div>
+    <div id="activityChart" aria-label="Fill count by session segment"></div>
+    <div class="row"><span id="volTitle">Trading volume</span><b id="volume"></b></div>
+    <div class="spikes" id="spikes"></div>
+    <div class="row" id="times"></div>
+   </div>
+  </div>
+ </div>
+</section>
+<div class="rightStack">
+ <div id="profit" class="hero"></div>
+ <section id="ranking">
+  <div class="blocktitle"><div><small>Shares traded</small><h2>Hedge comparison</h2></div>
+  <button class="circle" data-icon="right" title="Compare all policies" aria-label="Compare all policies" onclick="jump('comparison')"></button></div>
+  <div id="bandsChart"></div>
+ </section>
+ <section class="inventory"><div class="blocktitle"><h2>Open positions</h2><button class="circle" aria-label="Open ledger" onclick="tab(4)" data-icon="arrow"></button></div><div id="inventory"></div></section>
+</div>
+<section class="chartCard" id="chartBox">
+ <div class="row"><h2 id="chartTitle">Session performance</h2>
+ <div class="actions"><select id="metric" aria-label="Chart metric"><option value="pnl">P&amp;L</option><option value="delta">Delta</option><option value="stress">Stress</option><option value="drawdown">Drawdown</option><option value="spot">Spot</option></select><button class="circle" data-icon="expand" title="Expand chart" id="expand" aria-label="Expand chart" aria-pressed="false" onclick="expandChart()"></button></div></div>
+ <div class="chartStats" id="chartStats"></div>
+ <div class="plot">
+ <div class="row"><div class="actions"><span><i class="legend"></i><span id="policy"></span></span><label id="baseline"><i class="legend dash"></i><select id="reference" aria-label="Compare with" onchange="setReference(+this.value)"></select></label></div><span id="chartTime"></span></div>
+ <svg id="chart" class="chart" role="img" aria-label="Selected metric by event"></svg>
+ <div id="snapshot"></div>
+ <div class="pairLine" id="pairLine">
+  <span id="gapValue"></span>
+  <button id="widest" onclick="seek(largestGapIndex)">Largest gap</button>
+  <button id="pairCSV" class="circle" aria-label="Download comparison CSV" title="Download comparison CSV" data-icon="download" onclick="exportPair()"></button>
+ </div>
+ </div>
+ <div class="smallPlayer"><button class="circle dark" id="mobilePlay" aria-label="Play replay" onclick="playback()" data-icon="play"></button><input type="range" id="mobileRange" aria-label="Select replay event" min="0"></div>
+</section>
+</div>
+<section id="comparison"><div class="row"><h2>Policy comparison</h2><small>Same market events and customer orders</small></div>
+<div class="scroll"><table><thead><tr><th>Band</th><th>Marked P&amp;L</th><th>Max drawdown</th><th>RMS delta</th><th>Peak stress</th><th>Shares traded</th><th>Hedge fills</th><th>Option fills</th></tr></thead><tbody id="compare"></tbody></table></div>
+<p id="insight"></p>
+ <div class="milestones"><span>Jump to</span>
+ <button onclick="peakEvent('drawdown')">Max drawdown</button>
+ <button onclick="peakEvent('stress')">Peak stress</button>
+ <button onclick="peakEvent('delta')">Largest absolute delta</button></div></section>
+<section id="replica" hidden><h2 id="paths"></h2>
+<div class="scroll"><table><thead><tr><th>Band</th><th>Mean P&amp;L</th><th>P&amp;L std. dev.</th><th>Mean max drawdown</th><th>Mean RMS delta</th><th>Mean hedge fills</th></tr></thead><tbody id="means"></tbody></table></div>
+<small>Each policy receives the same orders and stock quotes within a path. Standard deviation measures variation across paths. These extra sessions exclude the one shown above.</small></section>
+</div>
+<div id="page4" class="workspace" hidden>
+ <div class="head"><h1>Event ledger</h1></div>
+ <div class="toolsRow">
+  <div class="buttons" id="filters" aria-label="Filter events"></div>
+  <select hidden id="filter" aria-label="Filter events"><option value="all">All events</option><option value="fills">Fills only</option><option value="risk">Risk decisions</option></select>
+  <label>Hedge band <select id="ledgerBand" onchange="choose(+this.value)"></select></label>
+ </div>
+ <div class="feature compact">
+  <section class="panel"><div class="blocktitle"><div><small id="ledgerLabel"></small><h2>Event timeline</h2></div><span class="tag" id="period"></span></div>
+   <div id="eventTrack" class="eventTrack"></div><div class="row"><small>Start</small><small>Select an interval to find its first event</small><small>End</small></div></section>
+  <div id="eventSummary" class="hero"></div>
+ </div>
+ <section id="ledgerTable"><div class="blocktitle"><div><small id="range" aria-live="polite"></small><h2>Replay events</h2></div><div class="actions"><button id="prev" class="circle" data-icon="prev" aria-label="Previous page"></button><button class="circle" id="next" data-icon="next" aria-label="Next page"></button><button id="download"><span data-icon="download"></span>CSV</button></div></div>
+ <div class="scroll"><table><thead><tr><th>Event</th><th>Input</th><th>Spot</th><th>Contracts Δ</th><th>Shares Δ</th><th>Contracts</th><th>Shares</th><th>Delta</th><th>P&amp;L</th><th>Risk decision</th></tr></thead><tbody id="audit"></tbody></table></div>
+ <small>Select an event number to inspect it in the dashboard replay. CSV includes every matching row.</small></section>
+</div>
+<div id="page5" class="workspace" hidden>
+ <div class="head"><h1>Methodology</h1></div>
+ <div class="toolsRow"><div id="topics" class="buttons" aria-label="Study topic"></div><small>Single-option replay</small></div>
+ <div class="feature guide">
+  <section class="guidePanel">
+   <div class="scene" id="guideScene"><span class="sessionFlag">Simulation</span><div><small>European call</small><strong>$100</strong><span>Strike price</span></div></div>
+   <div class="guideBody"><div><small id="topicLabel"></small><h2 id="topicTitle"></h2></div><p id="topicText"></p><button id="guideAction" class="dark"></button></div>
+  </section>
+  <div class="sideSummary"><div class="hero" id="guideHero"></div><div class="readings" id="guideFacts"></div></div>
+ </div>
+ <section id="notes"><div class="blocktitle"><div><small>Inputs and limits</small><h2>Study notes</h2></div><button class="circle" aria-label="Export validation metrics" data-icon="download" onclick="exportPage()"></button></div>
+ <details open><summary>Replay assumptions</summary><p>The four controls set the hedge policy for the session. Activity bars split the session into five equal intervals. Select one to inspect its final event. The orange tick shows the current spot within the session range. At 1× the player steps through ten events per second. Summaries cover the whole session.</p></details>
+ <details><summary>Contract and accounting</summary><p>One 30-day European call with a $100 strike, 20% volatility, a 4% rate and zero yield. Each contract represents 100 shares. The maker posts one contract per side, with a five-cent half-spread rounded outward. Stock orders trade against finite displayed depth. P&amp;L marks remaining inventory at stock midpoint and analytical option value. The dashboard includes spreads and excludes fees, financing, queue competition and network delay. RMS delta weights events equally. The replay cannot establish expected returns.</p></details>
+ <details id="modelNote"><summary>Surrogate validation</summary><p id="validation"></p></details>
+ <details><summary>Instantaneous stress</summary><p id="risk"></p></details>
+ </section>
+</div>
+<footer><small>Fulcrum &nbsp; / &nbsp; Simulation and research only</small></footer>
+</main>
+<script>
+const data=__RESEARCH_DATA__;
+const $=id=>document.getElementById(id);
+const cases=data.cases, names=['0 shares','10 shares','30 shares','Unhedged'];
+let selected=0, page=0, rows=cases[0].rows, at=rows.length-1, filtered=[];
+const fmt=(n,d=2)=>(n===0?0:n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const usd=n=>(n<0?'−$':'$')+fmt(Math.abs(n));
+const sign=n=>n>0?'+'+n:n||'—';
+__CONTROLS__
+const model=data.model;
+$('validation').textContent='Ridge regression learned price and delta from '+model.training+' analytical examples. Across '+fmt(+model.holdout,0)+' held-out cases, price RMSE was $'+Number(model.price_rmse).toFixed(8)+' per share and delta RMSE was '+Number(model.delta_rmse).toExponential(2)+'.';
+$('risk').textContent='Each scenario reprices open inventory under flat spot or a 5% stock move in either direction and a five-point volatility change. The strategy limits stress loss to $2,500 on new risk and stops posting quotes after a $1,000 drawdown.';
+if(data.aggregate.length){
+  $('replica').hidden=false;
+  $('paths').textContent=data.aggregate[0].n+' additional simulated sessions';
+  $('means').innerHTML=data.aggregate.map((a,i)=>'<tr>'+[names[i],usd(a.mean),usd(a.sd),usd(a.dd),fmt(a.delta),fmt(a.fills)].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
+}
+__CHARTS__
+__PAGES__
+choose(0); tab(0);
+</script></body></html>

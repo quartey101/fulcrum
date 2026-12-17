@@ -53,10 +53,43 @@ jobs:
 
   macos:
     name: apple-clang / debug-asan
-    runs-on: macos-14   # Apple Silicon, matches the main dev machine
+    runs-on: macos-15   # Apple Silicon, matches the main dev machine
     steps:
       - uses: actions/checkout@v4
       - name: Install toolchain
         run: brew install ninja
       - name: Configure, build, test
         run: cmake --workflow --preset debug-asan
+
+  downloads:
+    name: Offline CSV downloads
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the replay and generate all six views
+        run: |
+          cmake -B build/release -DCMAKE_BUILD_TYPE=Release -DFULCRUM_BUILD_TESTS=OFF -DFULCRUM_BUILD_BENCHMARKS=OFF
+          cmake --build build/release --parallel 3
+          python tools/research.py --evidence examples/evidence
+          node tests/report_test.cjs out/research/Fulcrum.html
+      - name: Install test browsers
+        run: |
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps --only-shell chromium webkit
+      - name: Verify CSV downloads in Chromium
+        run: python tests/download_test.py --evidence examples/evidence
+      - name: Verify CSV downloads in WebKit
+        if: success() || failure()
+        run: python tests/download_test.py --browser webkit --evidence examples/evidence
+      - name: Package standalone dashboard
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fulcrum-Trading-Desk
+          path: out/research/Fulcrum.html
+          if-no-files-found: error

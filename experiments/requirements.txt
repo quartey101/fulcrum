@@ -1,0 +1,5 @@
+# Versions used for the Apple Silicon reference run with Python 3.12
+numpy==2.5.5
+scipy==1.18.1
+QuantLib==1.44
+torch==2.15.0

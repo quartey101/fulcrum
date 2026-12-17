@@ -37,6 +37,18 @@ include(Dependencies)
 # ---------------------------------------------------------------------------
 add_library(fulcrum_core STATIC
     src/core/build_info.cpp
+    src/book.cpp
+    src/venue.cpp
+    src/pricing.cpp
+    src/paths.cpp
+    src/replay.cpp
+    src/tape.cpp
+    src/itch.cpp
+    src/risk.cpp
+    src/ledger.cpp
+    src/portfolio.cpp
+    src/session.cpp
+    src/surrogate.cpp
 )
 add_library(fulcrum::core ALIAS fulcrum_core)
 
@@ -56,6 +68,10 @@ target_compile_definitions(fulcrum_core PRIVATE
     FULCRUM_NATIVE_FLAG="${FULCRUM_NATIVE_FLAG}"
     FULCRUM_SYSTEM="${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}")
 
+add_executable(fulcrum tools/fulcrum.cpp)
+target_link_libraries(fulcrum PRIVATE fulcrum::core)
+fulcrum_set_warnings(fulcrum)
+
 if(FULCRUM_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
@@ -64,3 +80,13 @@ endif()
 if(FULCRUM_BUILD_BENCHMARKS)
     add_subdirectory(bench)
 endif()
+
+add_executable(fulcrum_validate tools/validate.cpp)
+target_link_libraries(fulcrum_validate PRIVATE fulcrum::core)
+fulcrum_set_warnings(fulcrum_validate)
+if(FULCRUM_BUILD_TESTS)
+    add_test(NAME Surrogate.Holdout COMMAND fulcrum_validate)
+endif()
+
+find_package(Threads REQUIRED)
+target_link_libraries(fulcrum_core PUBLIC Threads::Threads)

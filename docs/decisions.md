@@ -58,3 +58,26 @@ Each entry: the decision, why, and the trade-off an interviewer would probe.
   `-fsanitize=address` hung too, which isolated it from project code.
 - Test discovery timeout raised from 5 s to 60 s so a slow first launch (macOS
   scans new binaries) is not mistaken for a failure; a true hang still fails.
+
+## D11. Cancel by a pair of stable iterators
+
+The live order index retains both the map-level and list-order iterators.
+A cancel skips the second price lookup. The cost is a larger hash entry and
+an invariant that a level can only disappear after its last order. The book
+is noncopyable because copied iterators would refer to the source. The
+independent arrival-order oracle checks this across randomized operations.
+
+## D12. Separate historical reconstruction from simulated matching
+
+The ITCH reader tracks exchange order references and displayed depth. It
+never invents an execution. The replay simulator consumes its snapshots and
+tracks its own fills. This separation permits partial simulated hedges while
+preserving the historical event stream. Snapshot replacement deliberately
+loses individual queue positions.
+
+## D13. Isolate learned pricing from risk decisions
+
+The surrogate is evaluated against separate analytical examples. The quoting
+and stress paths continue to use full analytical revaluation. A prediction
+error therefore cannot silently change the execution ledger. The trade-off
+is that the experiment measures approximation error separately from P&L.

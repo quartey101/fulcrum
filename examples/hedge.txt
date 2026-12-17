@@ -1,0 +1,11 @@
+factor 100 0.20 0.04 0.01
+asset 0 1 stock 0 0
+asset 0 100 call 100 1
+asset 0 100 put 100 1
+policy 200 500 500000 300000 50000 10000 0.25 100 100 5
+begin 1000000000
+0 order 1 1 S 94000 1
+0 flow 1 2 B 0 1
+0 hedge 0 2 3
+0 flow 2 5 S 0 1
+0 flow 0 6 S 0 100

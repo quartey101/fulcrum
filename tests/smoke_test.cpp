@@ -1,5 +1,5 @@
 // Phase 0 smoke tests: prove the toolchain, the test framework and the
-// sanitizer wiring work. Real tests start in Phase 1.
+// sanitizer wiring work.
 
 #include <gtest/gtest.h>
 
