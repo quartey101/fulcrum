@@ -116,8 +116,13 @@ def check(page, report, research, evidence, dest):
         page.reload()
         click("#tab3")
         policies = read(evidence / "hedge-summary.csv")
-        for i, regime in enumerate(dict.fromkeys(r["regime"] for r in policies)):
-            click(f"#markets button:nth-child({i+1})")
+        # The dashboard groups shock scenarios differently from the engine.
+        labels = {"normal": "Normal", "volatile": "Volatile", "jump": "Jump",
+                  "wide": "Wide spread", "thin": "Thin book", "delayed": "Delayed"}
+        assert set(labels) == {p["regime"] for p in policies}
+        for regime, label in labels.items():
+            page.get_by_role("button", name=label, exact=True).click()
+            assert page.input_value("#regime") == regime
             download(f"regime-{regime}", [p for p in policies if p["regime"] == regime])
     for i, code in enumerate(bands):
         if i % 2 == 0:
