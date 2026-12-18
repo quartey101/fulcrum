@@ -3,12 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <istream>
-#include <map>
 #include <optional>
 #include <ostream>
 #include <stdexcept>
 #include <string>
-#include <unordered_map>
 
 #include "fulcrum/types.hpp"
 
@@ -43,73 +41,68 @@ unsigned length(unsigned char type) {
     }
 }
 
-struct Display {
-    bool buy;
-    Price price;
-    Qty size;
-};
-
-// Historical adds may lock or cross. Reconstruct displayed depth without
-// synthesizing trades. Only explicit feed updates remove shares.
-class Depth {
-    std::map<Price, std::uint64_t> bids, asks;
-    std::unordered_map<OrderId, Display> orders;
-    std::array<std::uint64_t, 4> previous{};
-
-    void add(OrderId id, Display order) {
-        if (!order.size || !order.price || !orders.emplace(id, order).second) {
-            throw std::invalid_argument("invalid ITCH add or duplicate reference");
-        }
-        (order.buy ? bids : asks)[order.price] += order.size;
-    }
-
-public:
-    void apply(const ItchEvent& e) {
-        const auto id = e.id;
-        if (e.type == ItchType::Add) {
-            add(id, {e.side == Side::Buy, e.price, e.qty});
-            return;
-        }
-        auto it = orders.find(id);
-        if (it == orders.end()) throw std::invalid_argument("unknown ITCH order reference");
-        auto& order = it->second;
-        const bool buy = order.buy;
-        auto& levels = buy ? bids : asks;
-        const Qty n =
-            e.type == ItchType::Delete || e.type == ItchType::Replace ? order.size : e.qty;
-        if (!n || n > order.size) throw std::invalid_argument("invalid ITCH reduction");
-        auto& total = levels.at(order.price);
-        total -= n;
-        if (!total) levels.erase(order.price);
-        order.size -= n;
-        if (!order.size) orders.erase(it);
-        if (e.type == ItchType::Replace) add(e.new_id, {buy, e.price, e.qty});
-    }
-
-    bool emit(Timestamp time, SeqNum seq, std::ostream& out, bool detailed) {
-        if (bids.empty() || asks.empty() || bids.rbegin()->first >= asks.begin()->first) {
-            if (detailed && previous[0]) out << time << ',' << seq << ",unavailable,0,0,0,0\n";
-            previous = {};
-            return false;
-        }
-        const auto [bid, bid_qty] = *bids.rbegin();
-        const auto [ask, ask_qty] = *asks.begin();
-        const auto cap = std::uint64_t{std::numeric_limits<Qty>::max()};
-        const auto depth = std::min({bid_qty, ask_qty, cap});
-        const std::array<std::uint64_t, 4> top{
-            static_cast<std::uint64_t>(bid), static_cast<std::uint64_t>(ask),
-            detailed ? std::min(cap, bid_qty) : depth, detailed ? std::min(cap, ask_qty) : 0};
-        if (top == previous) return false;
-        previous = top;
-        out << time << ',' << seq << (detailed ? ",top," : ",stock,") << bid << ',' << ask << ','
-            << top[2];
-        if (detailed) out << ',' << top[3];
-        out << '\n';
-        return true;
-    }
-};
-
 }  // namespace
+
+Depth::Depth(std::size_t max_orders, std::size_t levels_per_side)
+    : orders(max_orders), limit(levels_per_side) {
+    if (!limit) throw std::invalid_argument("invalid depth capacity");
+    bids.reserve(limit);
+    asks.reserve(limit);
+}
+auto Depth::locate(std::vector<Level>& levels, Price price) {
+    return std::lower_bound(levels.begin(), levels.end(), price,
+                            [](const Level& level, Price p) { return level.price < p; });
+}
+void Depth::add(OrderId id, Display order) {
+    auto& levels = order.buy ? bids : asks;
+    auto it = locate(levels, order.price);
+    bool fresh = it == levels.end() || it->price != order.price;
+    if (fresh && levels.size() == limit) throw std::length_error("ITCH price level capacity");
+    orders.add(id, order);
+    if (fresh) it = levels.insert(it, {order.price, 0});
+    it->qty += order.size;
+}
+void Depth::apply(const ItchEvent& e) {
+    bool replace = e.type == ItchType::Replace;
+    if ((replace || e.type == ItchType::Add) && (!e.qty || e.price <= 0))
+        throw std::invalid_argument("invalid ITCH add");
+    if (e.type == ItchType::Add) return add(e.id, {e.side == Side::Buy, e.price, e.qty});
+    auto* order = orders.find(e.id);
+    if (!order) throw std::invalid_argument("unknown ITCH order reference");
+    const bool buy = order->buy;
+    auto& levels = buy ? bids : asks;
+    auto it = locate(levels, order->price);
+    Qty n = replace || e.type == ItchType::Delete ? order->size : e.qty;
+    if (!n || n > order->size) throw std::invalid_argument("invalid ITCH reduction");
+    if (replace) {
+        if (e.new_id != e.id && orders.find(e.new_id))
+            throw std::invalid_argument("duplicate reference");
+        auto to = locate(levels, e.price);
+        if (it->qty > n && levels.size() == limit && (to == levels.end() || to->price != e.price))
+            throw std::length_error("ITCH replacement capacity");
+    }
+    it->qty -= n;
+    if (!it->qty) levels.erase(it);
+    order->size -= n;
+    if (!order->size) orders.erase(e.id);
+    if (replace) add(e.new_id, {buy, e.price, e.qty});
+}
+bool Depth::snapshot(Top& result, bool detailed) {
+    if (bids.empty() || asks.empty() || bids.back().price >= asks.front().price) {
+        bool changed = detailed && previous.bid;
+        previous = {};
+        result = {};
+        return changed;
+    }
+    const auto [bid, b] = bids.back();
+    const auto [ask, a] = asks.front();
+    constexpr std::uint64_t cap = UINT32_MAX;
+    const Top top{bid, ask, static_cast<Qty>(std::min(cap, detailed ? b : std::min(b, a))),
+                  static_cast<Qty>(detailed ? std::min(cap, a) : 0)};
+    if (top == previous) return false;
+    previous = result = top;
+    return true;
+}
 
 ItchDecoder::ItchDecoder(std::string_view ticker) {
     if (ticker.empty() || ticker.size() > 8)
@@ -183,7 +176,17 @@ std::size_t itch_quotes(std::istream& feed, std::string_view symbol, std::ostrea
         if (status == Decode::Skipped) continue;
         if (status == Decode::Malformed) throw std::invalid_argument("malformed ITCH frame");
         book.apply(event);
-        if (book.emit(event.time, event.seq, csv, detailed)) ++count;
+        Top top;
+        if (!book.snapshot(top, detailed)) continue;
+        csv << event.time << ',' << event.seq;
+        if (!top.bid) {
+            csv << ",unavailable,0,0,0,0\n";
+            continue;
+        }
+        csv << (detailed ? ",top," : ",stock,") << top.bid << ',' << top.ask << ',' << top.bid_qty;
+        if (detailed) csv << ',' << top.ask_qty;
+        csv << '\n';
+        ++count;
     }
     if (!csv) throw std::runtime_error("ITCH output failed");
     if (!count) throw std::invalid_argument("no usable two-sided quotes for symbol");

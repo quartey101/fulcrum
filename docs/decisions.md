@@ -89,3 +89,11 @@ Frame sequence counts skipped messages. The event carries no owning storage.
 Only adds supply a side. Replacements inherit it from the referenced order.
 C messages carry the execution price, but depth reductions use the resting price.
 Historical messages never trigger simulated matching, even on a crossed feed.
+
+The depth buffer defaults to 65,536 live references and 8,192 distinct prices
+per side. Constructor arguments override both bounds. The linear-probe table
+reserves a power of two at least twice the order capacity and shifts entries
+back on deletion. Contiguous sorted levels keep the best price at an endpoint.
+Finding a price is logarithmic and changing the set of prices may shift a
+linear number of entries. Capacity violations throw before altering depth.
+A caller-owned event and top snapshot separate the measured path from CSV I/O.

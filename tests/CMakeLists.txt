@@ -60,3 +60,11 @@ add_test(NAME Cli.Hedge COMMAND fulcrum portfolio "${PROJECT_SOURCE_DIR}/example
 set_tests_properties(Cli.Hedge PROPERTIES PASS_REGULAR_EXPRESSION "hedge,accepted/accepted")
 
 target_compile_definitions(fulcrum_tests PRIVATE FULCRUM_GOLDEN="${PROJECT_SOURCE_DIR}/tests/golden/")
+
+# Keep process-wide operator new interception separate from sanitizer runtimes.
+if(NOT FULCRUM_SANITIZER)
+    add_executable(fulcrum_allocations allocations.cpp)
+    target_link_libraries(fulcrum_allocations PRIVATE fulcrum::core)
+    fulcrum_set_warnings(fulcrum_allocations)
+    add_test(NAME Allocation.HotPaths COMMAND fulcrum_allocations)
+endif()

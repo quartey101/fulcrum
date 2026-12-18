@@ -1,6 +1,7 @@
 add_executable(fulcrum_bench
     smoke_bench.cpp
     engine_bench.cpp
+    depth_bench.cpp
 )
 target_link_libraries(fulcrum_bench PRIVATE fulcrum::core benchmark::benchmark)
 fulcrum_set_warnings(fulcrum_bench)

@@ -97,3 +97,21 @@ TEST(Itch, ExactNormalizedEvents) {
     EXPECT_EQ(decode(bid.substr(1)), Decode::Malformed);
 }
 }  // namespace
+
+namespace {
+TEST(Itch, CapacityAndReplaceAreAtomic) {
+    Depth book(3, 1);
+    book.apply({0, 0, ItchType::Add, Side::Buy, 100, 10, 1});
+    book.apply({0, 0, ItchType::Add, Side::Buy, 100, 4, 2});
+    book.apply({0, 0, ItchType::Add, Side::Sell, 110, 5, 3});
+    EXPECT_THROW(book.apply({0, 0, ItchType::Add, Side::Buy, 100, 1, 4}), std::length_error);
+    EXPECT_THROW(book.apply({0, 0, ItchType::Replace, {}, 101, 10, 1, 4}), std::length_error);
+    Top top;
+    ASSERT_TRUE(book.snapshot(top));
+    EXPECT_EQ(top, (Top{100, 110, 14, 5}));
+    book.apply({0, 0, ItchType::Delete, {}, 0, 0, 2});
+    book.apply({0, 0, ItchType::Replace, {}, 101, 10, 1, 4});
+    ASSERT_TRUE(book.snapshot(top));
+    EXPECT_EQ(top, (Top{101, 110, 10, 5}));
+}
+}  // namespace
