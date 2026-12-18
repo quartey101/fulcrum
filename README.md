@@ -92,11 +92,11 @@ establish expected returns.
 | Component | Implementation |
 |---|---|
 | Matching | Price-time priority, partial fills, resting-price execution, cancel, replace, market and immediate-or-cancel orders |
-| Replay | Single-threaded event ordering, separate stock and option books, finite liquidity, integer cash ledger |
+| Replay | Single-threaded event ordering, separate books, finite liquidity, integer cash, fill rates and decision-price slippage |
 | Pricing | European Black–Scholes–Merton with five Greeks, implied volatility, European and American trees, seeded Monte Carlo |
 | Market making | Two-sided quotes rounded outward, full-contract multipliers, whole-share delta hedges |
-| Market data | Length-prefixed ITCH 5.0 displayed-order reconstruction for one symbol |
-| Performance | Direct level and order iterators, workload benchmarks and a percentile harness |
+| Market data | Framed ITCH decoder, normalized events and preallocated displayed depth for one symbol |
+| Performance | Fixed order pool, intrusive FIFO queues, compressed price trie and inline fills |
 | Risk | Order, price, position and notional limits, six stress scenarios, drawdown stop |
 | Research | Paired hedge experiments, learned price and delta surrogate, offline interactive report |
 
@@ -136,9 +136,25 @@ goes to stderr. Invalid input returns a nonzero exit status.
 cmake --workflow --preset debug-asan
 cmake --workflow --preset tsan
 cmake --workflow --preset release
-./build/release/bench/fulcrum_bench --benchmark_min_time=0.01s
+./build/release/tests/fulcrum_allocations
+python3 -B tests/reference_check.py build/release/fulcrum
+./build/release/bench/fulcrum_bench --benchmark_min_time=0.15s --benchmark_repetitions=5 --benchmark_report_aggregates_only=true
+./build/release/bench/fulcrum_architecture
+./build/release/bench/fulcrum_reprice
 ./build/release/bench/fulcrum_latency
 ```
+
+For the six-view report and dashboard checks run the following after building.
+
+```sh
+python3 tools/research.py --evidence examples/evidence
+node tests/report_test.cjs out/research/Fulcrum.html
+```
+
+The [independent Python model](docs/reference-backtest.md) reconstructs the
+entire replay ledger directly from the tape. The [measurement record](docs/measurements.md)
+gives machine details, commands, old and new timings and the allocation scope.
+See [D14 and D15](docs/decisions.md) for capacities and behavior on exhaustion.
 
 Tests include a 30,000-operation comparison with an independent matching
 oracle, byte-identical replay of reordered input, finite-difference Greeks,

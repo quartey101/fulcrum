@@ -1,0 +1,27 @@
+Unable to determine clock rate from sysctl: hw.cpufrequency: No such file or directory
+This does not affect benchmark measurements, only the metadata output.
+***WARNING*** Failed to set thread affinity. Estimated CPU frequency may be incorrect.
+2026-12-17T22:26:39-06:00
+Running build/release/bench/fulcrum_bench
+Run on (8 X 24 MHz CPU s)
+CPU Caches:
+  L1 Data 64 KiB
+  L1 Instruction 128 KiB
+  L2 Unified 4096 KiB (x8)
+Load Average: 33.01, 43.39, 28.36
+fulcrum.build_type: Release
+fulcrum.compiler: AppleClang 21.0.0.21000401
+fulcrum.native_flag: -march=native
+fulcrum.sanitizers: none
+fulcrum.system: Darwin-arm64
+---------------------------------------------------------------------------------------------------
+Benchmark                                         Time             CPU   Iterations UserCounters...
+---------------------------------------------------------------------------------------------------
+BM_Depth<fulcrum::control::Depth>_mean      5647393 ns      5643111 ns            5 items_per_second=23.2299M/s
+BM_Depth<fulcrum::control::Depth>_median    5671520 ns      5657368 ns            5 items_per_second=23.1684M/s
+BM_Depth<fulcrum::control::Depth>_stddev      72971 ns        71477 ns            5 items_per_second=294.725k/s
+BM_Depth<fulcrum::control::Depth>_cv           1.29 %          1.27 %             5 items_per_second=1.27%
+BM_Depth<fulcrum::Depth>_mean               4232620 ns      4097383 ns            5 items_per_second=32.2355M/s
+BM_Depth<fulcrum::Depth>_median             4245838 ns      4195867 ns            5 items_per_second=31.2384M/s
+BM_Depth<fulcrum::Depth>_stddev              574215 ns       402450 ns            5 items_per_second=3.14231M/s
+BM_Depth<fulcrum::Depth>_cv                   13.57 %          9.82 %             5 items_per_second=9.75%

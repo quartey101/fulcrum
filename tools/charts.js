@@ -40,7 +40,7 @@ function summaryTiles(s){
  const cells=Array.from({length:20},(_,i)=>'<i class="'+(i>=20-Math.round(20*rate)?'lit':'')+'"></i>').join('');
  return '<button class="stat" onclick="activity(0)"><span class="row">Hedge fills '+icon('trend')+'</span><strong>'+fmt(s.hedge_fills,0)+'</strong>'+
  '<span class="thin"><i style="width:'+100*s.hedge_fills/rows.length+'%"></i></span><small>of '+fmt(rows.length,0)+' events</small></button>'+
- '<button class="stat" onclick="activity(1)"><span>Option fills</span><strong>'+fmt(s.option_fills,0)+'</strong><span class="matrix" aria-hidden="true">'+cells+'</span><small>'+percent(s.option_full_rate)+' full orders</small></button>';
+ '<button class="stat" onclick="activity(1)"><span>Option fills</span><strong>'+fmt(s.option_fills,0)+'</strong><span class="matrix" aria-hidden="true">'+cells+'</span><small>'+(s.option_full_rate<0?'No orders':fmt(100*rate,0)+'% full')+'</small></button>';
 }
 function hero(s){
  const ref=selected===3?0:3,diff=s.pnl-cases[ref].summary.pnl;

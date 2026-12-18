@@ -98,6 +98,33 @@ marked drawdown from the running peak including initial cash stops new quotes
 for the session. Hedges remain subject to risk checks. Rejection labels
 identify the leg and reason.
 
+## Replay ledger extensions
+
+Eight cumulative fields follow `rejections`. Every event carries the run
+statistics through that event. The last row supplies the policy comparison.
+
+| Column | Definition |
+|---|---|
+| hedge_fill_rate | Executed shares divided by shares submitted, summing absolute quantities |
+| option_fill_rate | Customer contracts filled divided by filled plus expired contracts |
+| hedge_full_rate | Fully filled hedge orders divided by submitted hedge orders |
+| option_full_rate | Fully filled customer orders divided by customer orders |
+| hedge_slippage | Signed dollars against the original stock decision midpoint |
+| slippage_per_share | Hedge slippage divided by absolute executed shares, in dollars |
+| slippage_bps | 10,000 times hedge slippage divided by gross executed quantity valued at decision midpoints |
+| option_slippage | Signed maker dollars against the execution event's model fair value, including the contract multiplier |
+
+A fill rate of −1 means zero attempts. The UI shows a dash. Every customer
+order counts. Stock attempts count approved IOC orders reaching the book,
+after any latency and revalidation. Pending, risk-blocked and canceled
+intentions and empty contra sides create no submission. Partial executions
+contribute volume but never full orders. For slippage, multiply the maker's
+signed quantity by execution price minus reference. Positive means worse.
+Stock totals accumulate twice the tick difference in signed 128-bit integers
+to preserve half-ticks. Fees affect cash separately. Option fair value remains
+unrounded. Per-share and basis-point costs are zero when no stock traded.
+See [the Python specification](reference-backtest.md) for timing and edge cases.
+
 ## Hedge experiments
 
 The default generator uses seed 165, 180 minute-by-minute stock updates and
@@ -151,12 +178,11 @@ taskset -c 2 ./build/release/bench/fulcrum_bench --benchmark_repetitions=5
 perf stat -r 5 taskset -c 2 ./build/release/bench/fulcrum_latency
 ```
 
-The latency tool warms up 10,000 iterations and times 100,000 operation pairs
-on a 4,096-level book. It reports p50, p95, p99 and maximum wall-clock times
+The latency tool warms up 10,000 iterations and times 100,000 individual operations or pairs
+on a 4,096-level book. It reports p50, p95, p99, p99.9 and maximum wall-clock times
 alongside an empty clock pair. Timer overhead remains in the samples.
 The microbenchmarks use a separate queue-depth sweep, analytical pricing and
-surrogate prediction. Keep training outside measurement. The local macOS
-run checks execution only. No production latency numbers are asserted.
+surrogate prediction. Keep training outside measurement. The [local macOS results](measurements.md) are unpinned diagnostics. They provide no production latency guarantee.
 
 
 ## Portfolio and external data
@@ -192,7 +218,7 @@ The skyline is an illustration. No location is implied by it. Use the ledger to 
 
 The portfolio event picker updates the position chart, equity, cash and holdings.
 Loss estimates and joint shocks always refer to the end of that separate portfolio
-session. Green bars indicate positive exposure and orange bars indicate negative
+session. Green bars indicate positive exposure and rose bars indicate negative
 exposure. On the other pages, green identifies a selection, including the active
 hedge policy, the selected strike and the current ledger interval.
 

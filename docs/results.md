@@ -17,10 +17,10 @@ All four paths filled 48 option contracts. Random customer directions, no queue 
 
 | Module | Implementation and verification |
 |---|---|
-| 1. Limit order book | Ordered price levels, FIFO queues and a direct order index in book.cpp. A separate reference matcher checks randomized operations. |
+| 1. Limit order book | A bounded price trie, index-linked FIFO queues and a fixed ID table in book.cpp. A separate reference matcher checks randomized operations. |
 | 2. Matching | Resting-price executions, partial fills, cancellation, replacement, IOC, FOK, post-only and trade-triggered stops. Venue reports preserve the order of events. |
-| 3. Market data | itch.cpp reconstructs displayed orders for a symbol from framed messages. feed.py reads paired LOBSTER files. The simulator can distinguish unavailable quotes and unequal depth. |
-| 4. Replay | tape.cpp and replay.cpp order events by timestamp and sequence, reject duplicate keys and separate historical observations from simulated fills. |
+| 3. Market data | itch.cpp normalizes seven message types and reconstructs displayed depth in preallocated storage. feed.py reads paired LOBSTER files. The simulator can distinguish unavailable quotes and unequal depth. |
+| 4. Replay | tape.cpp and replay.cpp order events by timestamp and sequence, reject duplicate keys and measure volume and order fill rates, stock slippage and option slippage against fair value. |
 | 5. Pricing | Analytical European options, implied volatility and European and American trees in C++. QuantLib provides an independent European reference. |
 | 6. Greeks and volatility | Five analytical sensitivities, numerical checks and a synthetic surface built by interpolating total variance inside a grid. |
 | 7. Monte Carlo | Seeded European and arithmetic Asian simulations with configurable workers and antithetic pairs. Repeated runs compare errors at equal payoff counts. |
@@ -30,7 +30,7 @@ All four paths filled 48 option contracts. Random customer directions, no queue 
 | 11. Stress | Repriced single-stock scenarios in the replay plus joint market shocks and correlation sensitivity in the portfolio study. |
 | 12. Hedging | Fixed, volatility-sensitive, cost-sensitive and scheduled hedges plus unhedged controls. A separate two-leg example hedges gamma and delta through simulated fills. |
 | 13. Learned pricing | C++ ridge regression for European prices and deltas. A PyTorch experiment compares Asian price estimates to polynomial and linear baselines. |
-| 14. Backtesting | Paired synthetic tapes, finite liquidity, delay and fee experiments. Python independently reconciles the base replay's cash and inventory at every event. |
+| 14. Backtesting | Paired synthetic tapes, finite liquidity, delay and fee experiments. An independent Python strategy, valuation and ledger predict every column from the tape. |
 | 15. Pre-trade controls | Quantity, price, position and exposure checks, order-rate controls, rejection reasons, risk stops and a manual stop in the portfolio simulator. |
 | 16. Performance | Google Benchmark workloads, wall-clock percentiles, data structure and concurrency experiments, and full versus cached repricing. |
 | 17. Interface | C++ command line plus a local HTML dashboard with playback, chart inspection, policy selection, filtered ledgers and CSV exports. |
@@ -59,7 +59,7 @@ The historical tail contains about 19.45 observations of probability mass. One d
 
 ## Verification and boundaries
 
-All 56 tests passed in the release, address-sanitizer and thread-sanitizer configurations on Apple Silicon. The extended dashboard also passed its JavaScript tests with embedded research data. The manifest records dependency versions, seeds, input digests, compiler and source hashes. Rebuild instructions are in README.md.
+Release passed 66 tests. ASan/UBSan and TSan each passed 65. The process-wide allocation counter runs only without sanitizers. [Measurements and commands](measurements.md) include the two matching oracles, ITCH goldens, independent replay and latency distributions. The extended dashboard also passed its JavaScript tests with embedded research data. The manifest records dependency versions, seeds, input digests, compiler and source hashes. Rebuild instructions are in README.md.
 
 The local benchmark process could not establish CPU affinity or reliably read clock frequency. Treat raw timings as diagnostics. Repricing a factor in a balanced 1,000-instrument portfolio with ten independent groups touches 100 dependent instruments. With one shared factor, all 1,000 need updating. This explains why the benefit depends on the portfolio, regardless of wall-clock measurements.
 

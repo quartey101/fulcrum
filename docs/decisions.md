@@ -59,9 +59,9 @@ Each entry: the decision, why, and the trade-off an interviewer would probe.
 - Test discovery timeout raised from 5 s to 60 s so a slow first launch (macOS
   scans new binaries) is not mistaken for a failure; a true hang still fails.
 
-## D11. Cancel by a pair of stable iterators
+## D11. Original stable iterators, superseded by D15
 
-The live order index retains both the map-level and list-order iterators.
+The original live order index retained both the map-level and list-order iterators.
 A cancel skips the second price lookup. The cost is a larger hash entry and
 an invariant that a level can only disappear after its last order. The book
 is noncopyable because copied iterators would refer to the source. The

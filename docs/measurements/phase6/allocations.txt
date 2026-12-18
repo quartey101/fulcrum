@@ -1,0 +1,2 @@
+ITCH frames=129024 old=72576 new=0
+Book operations=200000 old=408570 new=0

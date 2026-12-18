@@ -1,0 +1,1 @@
+Darwin-arm64 AppleClang 21.0.0.21000401 Release -march=native

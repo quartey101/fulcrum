@@ -1,0 +1,2 @@
+24 sessions, 10 configurations, 43200 rows, max abs error 5.00000000014378e-07
+Concatenated C++ ledger SHA-256 0b29de4c4bc51a7b384afda5764144197c7719058b0763b2cdbd0611d5ca13ea
