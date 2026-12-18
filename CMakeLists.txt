@@ -38,6 +38,7 @@ include(Dependencies)
 add_library(fulcrum_core STATIC
     src/core/build_info.cpp
     src/book.cpp
+    src/exchange.cpp
     src/venue.cpp
     src/pricing.cpp
     src/paths.cpp
@@ -90,3 +91,15 @@ endif()
 
 find_package(Threads REQUIRED)
 target_link_libraries(fulcrum_core PUBLIC Threads::Threads)
+
+if(UNIX)
+    add_executable(fulcrum_exchange tools/exchange.cpp)
+    target_link_libraries(fulcrum_exchange PRIVATE fulcrum::core)
+    fulcrum_set_warnings(fulcrum_exchange)
+    find_package(Python3 3.9 QUIET COMPONENTS Interpreter)
+    if(FULCRUM_BUILD_TESTS AND Python3_Interpreter_FOUND)
+        add_test(NAME Exchange.Loopback COMMAND "${Python3_EXECUTABLE}"
+            "${PROJECT_SOURCE_DIR}/bench/loopback.py" "$<TARGET_FILE:fulcrum_exchange>" --rounds 64)
+        set_tests_properties(Exchange.Loopback PROPERTIES TIMEOUT 60)
+    endif()
+endif()
