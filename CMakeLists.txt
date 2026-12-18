@@ -39,6 +39,7 @@ add_library(fulcrum_core STATIC
     src/core/build_info.cpp
     src/book.cpp
     src/exchange.cpp
+    src/sharded.cpp
     src/venue.cpp
     src/pricing.cpp
     src/paths.cpp

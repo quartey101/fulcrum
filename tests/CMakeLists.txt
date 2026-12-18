@@ -3,6 +3,7 @@ include(GoogleTest)
 add_executable(fulcrum_tests
     smoke_test.cpp
     book_test.cpp
+    sharded_test.cpp
     pricing_test.cpp
     replay_test.cpp
     portfolio_test.cpp
