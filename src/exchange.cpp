@@ -13,17 +13,20 @@ Reply match(Book& book, const Request& r) {
         switch (r.action) {
             case Action::Buy:
             case Action::Sell:
-                record(book.submit({r.id, r.action == Action::Buy ? Side::Buy : Side::Sell,
-                                    r.price, r.qty}));
+                record(book.submit(
+                    {r.id, r.action == Action::Buy ? Side::Buy : Side::Sell, r.price, r.qty}));
                 break;
             case Action::Cancel:
-                if (r.qty || r.price) reply.status = Status::Invalid;
-                else if (!book.cancel(r.id)) reply.status = Status::Missing;
+                if (r.qty || r.price)
+                    reply.status = Status::Invalid;
+                else if (!book.cancel(r.id))
+                    reply.status = Status::Missing;
                 break;
             case Action::Modify:
                 record(book.modify(r.id, r.price, r.qty));
                 break;
-            default: reply.status = Status::Invalid;
+            default:
+                reply.status = Status::Invalid;
         }
     } catch (const std::invalid_argument&) {
         reply.status = Status::Invalid;
