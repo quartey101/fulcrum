@@ -60,8 +60,8 @@ def main():
     writer = csv.DictWriter(sys.stdout, fieldnames=list(rows[0]), lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)
-    print("Medians across runs, ns/op (batch 128 measures block averages)", file=sys.stderr)
-    print("version operation batch p50 p99 p99.9", file=sys.stderr)
+    print("Medians across runs, ns/op (batches of 16 and 128 measure block averages)", file=sys.stderr)
+    print("version operation batch p50 p95 p99 p99.9 max zeros", file=sys.stderr)
     keys = ("version", "operation", "batch")
     groups = {}
     for row in rows:
@@ -70,7 +70,7 @@ def main():
         if len(group) != args.pairs:
             raise ValueError(f"incomplete run for {key}")
         values = [statistics.median(float(r[q]) for r in group)
-                  for q in ("p50_ns", "p99_ns", "p999_ns")]
+                  for q in ("p50_ns", "p95_ns", "p99_ns", "p999_ns", "max_ns", "zero_samples")]
         print(*key, *(f"{v:.2f}" for v in values), file=sys.stderr)
 
 

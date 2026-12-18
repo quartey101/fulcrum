@@ -93,3 +93,27 @@ jobs:
           name: Fulcrum-Trading-Desk
           path: out/research/Fulcrum.html
           if-no-files-found: error
+
+  profiling:
+    name: Linux order profiling
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install profiling tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y valgrind linux-tools-generic
+          echo "$(dirname "$(find /usr/lib/linux-tools -name perf -type f | sort -V | tail -1)")" >> "$GITHUB_PATH"
+      - name: Build and profile
+        run: |
+          cmake -B build/profile -DCMAKE_BUILD_TYPE=Release -DFULCRUM_BUILD_TESTS=OFF -DFULCRUM_NATIVE_ARCH=OFF
+          cmake --build build/profile --parallel 3 --target fulcrum_profile fulcrum_order_latency
+          bash bench/profile_linux.sh build/profile
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Linux-order-profile
+          path: out/profile
+          if-no-files-found: error

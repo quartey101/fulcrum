@@ -31,3 +31,7 @@ add_executable(fulcrum_order_latency order_latency.cpp)
 target_link_libraries(fulcrum_order_latency PRIVATE fulcrum::core)
 fulcrum_set_warnings(fulcrum_order_latency)
 fulcrum_apply_native_arch(fulcrum_order_latency)
+
+add_executable(fulcrum_profile profile.cpp)
+target_link_libraries(fulcrum_profile PRIVATE fulcrum::core)
+fulcrum_set_warnings(fulcrum_profile)

@@ -2,6 +2,7 @@
 // set outside timing. Each operation is a real public API call.
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <iostream>
@@ -44,7 +45,23 @@ std::vector<Block> generate() {
     return tape;
 }
 
-template <Test test, bool batched>
+// Record the unadjusted distribution. A zero is a clock quantization event.
+void report(const char* label, unsigned width, std::vector<double>& times) {
+    std::sort(times.begin(), times.end());
+    std::cout << label << ',' << width << ',' << times.size();
+    for (std::size_t q : {500U, 950U, 990U, 999U})
+        std::cout << ',' << times[times.size() * q / 1000 - 1];
+    std::cout << ',' << times.back() << ',' << std::count(times.begin(), times.end(), 0.0) << '\n';
+}
+
+auto stamp() {
+    std::atomic_signal_fence(std::memory_order_seq_cst);
+    const auto t = Clock::now();
+    std::atomic_signal_fence(std::memory_order_seq_cst);
+    return t;
+}
+
+template <Test test, unsigned width>
 void run(const std::vector<Block>& tape, const char* label) {
     Book b;
     for (unsigned j = 0; j < levels; ++j) {
@@ -52,7 +69,8 @@ void run(const std::vector<Block>& tape, const char* label) {
         b.submit({j + levels, Side::Sell, 2000000 + 200 * j, 1});
     }
     std::vector<double> times;
-    times.reserve(rounds * (batched ? 1 : batch));
+    static_assert(batch % width == 0);
+    times.reserve(rounds * batch / width);
     auto apply = [&](const Action& a) {
         if constexpr (test == Test::Insert)
             b.submit(a.order);
@@ -72,18 +90,11 @@ void run(const std::vector<Block>& tape, const char* label) {
         const auto& block = tape[i];
         if constexpr (test != Test::Insert && test != Test::Create)
             for (const auto& a : block) b.submit(a.order);
-        if constexpr (batched) {
-            auto start = Clock::now();
-            for (const auto& a : block) apply(a);
-            auto end = Clock::now();
-            if (i >= warm) times.push_back(ns(end - start) / batch);
-        } else {
-            for (const auto& a : block) {
-                auto start = Clock::now();
-                apply(a);
-                auto end = Clock::now();
-                if (i >= warm) times.push_back(ns(end - start));
-            }
+        for (unsigned begin = 0; begin < batch; begin += width) {
+            auto start = stamp();
+            for (unsigned j = begin; j < begin + width; ++j) apply(block[j]);
+            auto end = stamp();
+            if (i >= warm) times.push_back(ns(end - start) / width);
         }
         if constexpr (test != Test::Cancel) {
             for (const auto& a : block) {
@@ -92,24 +103,30 @@ void run(const std::vector<Block>& tape, const char* label) {
         }
     }
     if (b.snapshot().size() != 2 * levels) throw std::logic_error("book state drifted");
-    std::sort(times.begin(), times.end());
-    std::cout << label << ',' << (batched ? batch : 1) << ',' << times.size();
-    for (std::size_t q : {500U, 990U, 999U}) std::cout << ',' << times[times.size() * q / 1000 - 1];
-    std::cout << '\n';
+    report(label, width, times);
 }
 template <Test test>
-void both(const std::vector<Block>& tape, const char* label) {
-    run<test, false>(tape, label);
-    run<test, true>(tape, label);
+void modes(const std::vector<Block>& tape, const char* label) {
+    run<test, 1>(tape, label);
+    run<test, 16>(tape, label);
+    run<test, batch>(tape, label);
 }
 }  // namespace
 int main() {
     auto tape = generate();
-    std::cout << "operation,batch,samples,p50_ns,p99_ns,p999_ns\n";
-    both<Test::Insert>(tape, "submit");
-    both<Test::Create>(tape, "new_level");
-    both<Test::Cancel>(tape, "cancel");
-    both<Test::Move>(tape, "modify");
-    both<Test::Reduce>(tape, "reduce");
-    both<Test::Grow>(tape, "grow");
+    std::cout << "operation,batch,samples,p50_ns,p95_ns,p99_ns,p999_ns,max_ns,zero_samples\n";
+    std::vector<double> calibration;
+    calibration.reserve(batch * rounds);
+    for (unsigned i = 0; i < rounds * batch; ++i) {
+        auto start = stamp();
+        auto stop = stamp();
+        calibration.push_back(std::chrono::duration<double, std::nano>(stop - start).count());
+    }
+    report("clock_pair", 1, calibration);
+    modes<Test::Insert>(tape, "submit");
+    modes<Test::Create>(tape, "new_level");
+    modes<Test::Cancel>(tape, "cancel");
+    modes<Test::Move>(tape, "modify");
+    modes<Test::Reduce>(tape, "reduce");
+    modes<Test::Grow>(tape, "grow");
 }
