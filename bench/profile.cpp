@@ -13,7 +13,7 @@ int main() {
         const auto id = i + 4096;
         const auto px = 10000 + static_cast<Price>((i * 977) % 4096);
         b.submit({id, Side::Buy, px, 2});
-        b.modify(id, px + 1, 3);
+        b.modify(id, px == 14095 ? 10000 : px + 1, 3);
         sum += b.remaining(id);
         if (!b.cancel(id)) return 1;
     }

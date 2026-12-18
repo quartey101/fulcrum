@@ -35,3 +35,7 @@ fulcrum_apply_native_arch(fulcrum_order_latency)
 add_executable(fulcrum_profile profile.cpp)
 target_link_libraries(fulcrum_profile PRIVATE fulcrum::core)
 fulcrum_set_warnings(fulcrum_profile)
+
+if(FULCRUM_BUILD_TESTS)
+    add_test(NAME Profile.OrderChecksum COMMAND fulcrum_profile)
+endif()
