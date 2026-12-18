@@ -149,7 +149,12 @@ int main(int argc, char** argv) {
                       << " | Hedge fill rate " << result.hedge_stats.volume_rate()
                       << " | Option fill rate " << result.option_stats.volume_rate()
                       << " | Hedge full-order rate " << result.hedge_stats.order_rate()
-                      << " | Option full-order rate " << result.option_stats.order_rate() << '\n';
+                      << " | Option full-order rate " << result.option_stats.order_rate()
+                      << " | Hedge slippage $" << result.hedge_slippage.dollars() << " | $/share "
+                      << std::setprecision(6)
+                      << result.hedge_slippage.per_share(result.hedge_stats.filled) << " | bps "
+                      << result.hedge_slippage.bps() << " | Option vs fair $"
+                      << result.option_slippage << '\n';
         } else if (command == "price" && (argc == 9 || argc == 10)) {
             price(contract(argv + 3, decimal(argv[2])), argc == 10 ? argv[9] : nullptr);
         } else {

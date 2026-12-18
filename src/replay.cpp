@@ -65,7 +65,7 @@ public:
             << "time_ns,seq,event,spot,fair,option_qty,option_ticks,expired,hedge_qty,hedge_ticks,"
                "unhedged_qty,bid_ticks,ask_ticks,contracts,shares,cash_ticks,delta,pnl,gamma,vega,"
                "stress,drawdown,rejections,hedge_fill_rate,option_fill_rate,hedge_full_rate,option_"
-               "full_rate\n";
+               "full_rate,hedge_slippage,slippage_per_share,slippage_bps,option_slippage\n";
     }
 
     void on_event(const MarketEvent& event) {
@@ -114,6 +114,11 @@ public:
         contract.spot = spot;
         contract.years -= static_cast<double>(event.time) / year_ns;
         const auto mark = bsm(contract);
+        if (option_qty) {
+            result.option_slippage +=
+                (static_cast<double>(option_ticks) - mark.price * kTicksPerDollar) *
+                static_cast<double>(option_qty) * cfg.multiplier / kTicksPerDollar;
+        }
         const double units = static_cast<double>(pos.contracts) * cfg.multiplier;
         const double exposure = units * mark.delta;
         if (!std::isfinite(exposure) || std::abs(exposure) >= 0x1p62) {
@@ -155,7 +160,10 @@ public:
             << ',' << result.delta << ',' << result.pnl << ',' << units * mark.gamma << ','
             << units * mark.vega / 100 << ',' << loss << ',' << drawdown << ',' << rejections << ','
             << result.hedge_stats.volume_rate() << ',' << result.option_stats.volume_rate() << ','
-            << result.hedge_stats.order_rate() << ',' << result.option_stats.order_rate() << '\n';
+            << result.hedge_stats.order_rate() << ',' << result.option_stats.order_rate() << ','
+            << result.hedge_slippage.dollars() << ','
+            << result.hedge_slippage.per_share(result.hedge_stats.filled) << ','
+            << result.hedge_slippage.bps() << ',' << result.option_slippage << '\n';
     }
 
     Result result;
@@ -252,7 +260,12 @@ private:
 
     double variance = 1e-6;
     std::optional<Timestamp> bucket;
-    std::optional<std::pair<Timestamp, std::int64_t>> pending;
+    struct Pending {
+        Timestamp time;
+        std::int64_t quantity;
+        Price bid, ask;
+    };
+    std::optional<Pending> pending;
 
     Price schedule(std::int64_t need, Timestamp now) {
         if (!cfg.hedge_enabled || !valid) {
@@ -260,12 +273,12 @@ private:
             return 0;
         }
         if (pending) {
-            if (now - pending->first < cfg.latency) return 0;
-            const auto requested = pending->second;
+            if (now - pending->time < cfg.latency) return 0;
+            const auto [time, requested, bid, ask] = *pending;
             pending.reset();
             // Revalidate at arrival. Never send a stale hedge in the wrong direction.
             if ((requested > 0) != (need > 0) || !need) return 0;
-            return hedge(std::abs(requested) < std::abs(need) ? requested : need);
+            return hedge(std::abs(requested) < std::abs(need) ? requested : need, bid, ask);
         }
         if (cfg.interval) {
             const auto key = now / cfg.interval;
@@ -281,13 +294,13 @@ private:
         }
         if (std::abs(static_cast<double>(need)) <= band) return 0;
         if (cfg.latency) {
-            pending = std::make_pair(now, need);
+            pending = Pending{now, need, previous.bid, previous.ask};
             return 0;
         }
-        return hedge(need);
+        return hedge(need, previous.bid, previous.ask);
     }
 
-    Price hedge(std::int64_t need) {
+    Price hedge(std::int64_t need, Price bid, Price ask) {
         const Side side = need > 0 ? Side::Buy : Side::Sell;
         const Price price = stock.best(opposite(side));
         if (price == kNoPrice) return 0;
@@ -301,6 +314,7 @@ private:
         result.hedge_stats.record(order.qty, order.qty - exec.expired);
         for (const auto& fill : exec.fills) {
             settle(1, side, fill);
+            result.hedge_slippage.record(side, fill.price, fill.qty, bid, ask);
             ++result.hedge_fills;
         }
         return price;

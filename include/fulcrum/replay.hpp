@@ -103,7 +103,30 @@ struct FillStats {
     }
 };
 
+// Twice the tick values preserve half-tick decision prices.
+struct Slippage {
+    using Wide = __int128_t;
+    Wide cost2{}, notional2{};
+    void record(Side side, Price execution, Qty qty, Price bid, Price ask) {
+        const Wide mid2 = Wide{bid} + ask;
+        const Wide change = (Wide{execution} * 2 - mid2) * qty;
+        if (__builtin_add_overflow(cost2, side == Side::Buy ? change : -change, &cost2) ||
+            __builtin_add_overflow(notional2, mid2 * qty, &notional2))
+            throw std::overflow_error("slippage total overflow");
+    }
+    double dollars() const { return static_cast<double>(cost2) / (2 * kTicksPerDollar); }
+    double per_share(std::uint64_t shares) const {
+        return shares ? dollars() / static_cast<double>(shares) : 0;
+    }
+    double bps() const {
+        return notional2 ? 10000.0 * static_cast<double>(cost2) / static_cast<double>(notional2)
+                         : 0;
+    }
+};
+
 struct Result {
+    Slippage hedge_slippage;
+    double option_slippage = 0;  // maker cost in dollars vs model fair value
     FillStats option_stats, hedge_stats;
     Portfolio position;
     double pnl = 0;  // marked dollars, initial capital zero

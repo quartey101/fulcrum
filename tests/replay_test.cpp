@@ -248,3 +248,33 @@ TEST(Strategy, VolumeAndWholeOrderRates) {
     EXPECT_DOUBLE_EQ(r.hedge_stats.volume_rate(), 8.0 / 12);
 }
 }  // namespace
+
+namespace {
+TEST(Slippage, MultipleFillsAndHalfTickPrecision) {
+    Slippage s;
+    s.record(Side::Buy, 1000200, 6, 999900, 1000100);
+    s.record(Side::Buy, 1000300, 4, 999900, 1000100);
+    EXPECT_DOUBLE_EQ(s.dollars(), 0.24);
+    EXPECT_DOUBLE_EQ(s.per_share(10), 0.024);
+    EXPECT_DOUBLE_EQ(s.bps(), 2.4);
+    Slippage sell_cost;
+    sell_cost.record(Side::Sell, 999800, 10, 999900, 1000100);
+    EXPECT_DOUBLE_EQ(sell_cost.dollars(), 0.2);
+    sell_cost.record(Side::Sell, 1000100, 1, 999900, 1000101);
+    EXPECT_DOUBLE_EQ(sell_cost.dollars(), 0.19005);
+}
+TEST(Slippage, ArrivalPreservesDecisionMid) {
+    std::ostringstream out;
+    Strategy cfg;
+    auto r = backtest({{0, 0, start}, {1, 0, buy}}, cfg, out);
+    EXPECT_DOUBLE_EQ(r.hedge_slippage.dollars(), 0.53);
+    EXPECT_DOUBLE_EQ(r.hedge_slippage.per_share(53), 0.01);
+    EXPECT_DOUBLE_EQ(r.hedge_slippage.bps(), 1);
+    EXPECT_LT(r.option_slippage, 0);
+    cfg.latency = 5;
+    r = backtest({{0, 0, start}, {1, 0, buy}, {6, 0, StockQuote{1009900, 1010100, 500}}}, cfg, out);
+    EXPECT_EQ(r.position.shares, 53);
+    EXPECT_DOUBLE_EQ(r.hedge_slippage.dollars(), 53.53);
+    EXPECT_DOUBLE_EQ(r.hedge_slippage.bps(), 101);
+}
+}  // namespace
