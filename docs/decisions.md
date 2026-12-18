@@ -97,3 +97,23 @@ back on deletion. Contiguous sorted levels keep the best price at an endpoint.
 Finding a price is logarithmic and changing the set of prices may shift a
 linear number of entries. Capacity violations throw before altering depth.
 A caller-owned event and top snapshot separate the measured path from CSV I/O.
+
+## D15. Bound the matching core at construction
+
+Book defaults to 8,192 live orders and 4,096 prices per side. The two replay
+books use two orders and one level per side because only an external stock
+quote or the maker's option pair can rest. A free list reuses order indices.
+Each price holds an intrusive doubly linked FIFO. A compressed binary trie
+uses a flat array of at most twice the price limit minus one entries per side.
+Flipping the sign bit preserves signed price order. Each traversal tests at
+most 64 bits. Deletion splices a leaf and its parent out in constant time.
+The ID table is expected constant time, with linear worst-case probing.
+
+Execution owns up to 1,024 fills inline, including iceberg slices. Fills
+supports iteration, indexing, at, data, front, back, empty, size, push_back
+and equality with a vector. It is no longer a resizable vector. Copying
+copies the active range. Orders that could exceed the bound are checked
+before mutation. Insufficient FOK liquidity still expires the entire order.
+Insufficient storage throws std::length_error and preserves existing orders.
+The zero-allocation scope excludes construction, snapshot, restore, thrown
+errors, venue reports, journals and CSV formatting.

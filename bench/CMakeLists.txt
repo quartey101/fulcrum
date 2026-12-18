@@ -1,13 +1,14 @@
 add_executable(fulcrum_bench
     smoke_bench.cpp
     engine_bench.cpp
+    map_book.cpp
     depth_bench.cpp
 )
 target_link_libraries(fulcrum_bench PRIVATE fulcrum::core benchmark::benchmark)
 fulcrum_set_warnings(fulcrum_bench)
 fulcrum_apply_native_arch(fulcrum_bench)
 
-add_executable(fulcrum_latency latency.cpp)
+add_executable(fulcrum_latency latency.cpp map_book.cpp)
 target_link_libraries(fulcrum_latency PRIVATE fulcrum::core)
 fulcrum_set_warnings(fulcrum_latency)
 fulcrum_apply_native_arch(fulcrum_latency)

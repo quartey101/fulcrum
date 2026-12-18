@@ -3,12 +3,14 @@
 #include "fulcrum/book.hpp"
 #include "fulcrum/pricing.hpp"
 #include "fulcrum/surrogate.hpp"
+#include "map_book.hpp"
 
 namespace {
 using namespace fulcrum;
 
+template <class B>
 void BM_Match(benchmark::State& state) {
-    Book book;
+    B book;
     const auto depth = static_cast<OrderId>(state.range(0));
     for (OrderId id = 0; id < depth; ++id) book.submit({id, Side::Sell, 10000, 1});
     OrderId next = depth;
@@ -18,7 +20,8 @@ void BM_Match(benchmark::State& state) {
         book.submit({next++, Side::Sell, 10000, 1});
     }
 }
-BENCHMARK(BM_Match)->Arg(1)->Arg(1024);
+BENCHMARK_TEMPLATE(BM_Match, control::Book)->Arg(1)->Arg(1024);
+BENCHMARK_TEMPLATE(BM_Match, Book)->Arg(1)->Arg(1024);
 
 void BM_Valuation(benchmark::State& state) {
     Option option{Right::Call, 100, 100, 0.25, 0.04, 0, 0.2};

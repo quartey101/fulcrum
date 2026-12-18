@@ -177,3 +177,55 @@ TEST(Venue, TriggersOnlyOnTradesAndRejectsReuse) {
     for (const auto& report : v.reports()) EXPECT_EQ(report.seq, ++seq);
 }
 }  // namespace
+
+namespace {
+TEST(Book, TinyDifferentialAndCapacityReuse) {
+    Book book(4, 2);
+    Reference ref;
+    std::mt19937 rng(9821);
+    unsigned rejected = 0;
+    for (OrderId id = 1; id <= 30000; ++id) {
+        if (!ref.orders.empty() && rng() % 4 == 0) {
+            auto i = static_cast<std::ptrdiff_t>(rng() % ref.orders.size());
+            ASSERT_TRUE(book.cancel(ref.orders[static_cast<std::size_t>(i)].id));
+            ref.orders.erase(ref.orders.begin() + i);
+        } else {
+            Order incoming{id, rng() % 2 ? Side::Buy : Side::Sell,
+                           static_cast<Price>(rng() % 7) - 3, static_cast<Qty>(rng() % 8 + 1)};
+            auto candidate = ref;
+            auto expected = candidate.submit(incoming, Duration::Rest);
+            auto levels = candidate.snapshot();
+            auto end =
+                std::unique(levels.begin(), levels.end(), [](const Order& a, const Order& b) {
+                    return a.side == b.side && a.price == b.price;
+                });
+            bool full = candidate.orders.size() > 4;
+            for (auto side : {Side::Buy, Side::Sell})
+                full |= std::count_if(levels.begin(), end,
+                                      [&](const Order& o) { return o.side == side; }) > 2;
+            if (full) {
+                ++rejected;
+                EXPECT_THROW(book.submit(incoming), std::length_error);
+            } else {
+                ASSERT_EQ(book.submit(incoming), expected);
+                ref = candidate;
+            }
+        }
+        ASSERT_EQ(book.snapshot(), ref.snapshot());
+    }
+    EXPECT_GT(rejected, 0U);
+}
+TEST(Book, CapacityFailureDoesNotMutate) {
+    Book b(3, 1);
+    b.submit({1, Side::Buy, 10, 1});
+    b.submit({2, Side::Buy, 10, 1});
+    b.submit({3, Side::Sell, 12, 3000, 1});
+    auto before = b.snapshot();
+    EXPECT_THROW(b.modify(1, 11, 2), std::length_error);
+    EXPECT_THROW(b.modify(1, 12, 2000), std::length_error);
+    EXPECT_THROW(b.submit({4, Side::Buy, 12, 1025}), std::length_error);
+    EXPECT_EQ(b.snapshot(), before);
+    EXPECT_EQ(b.submit({4, Side::Buy, 12, 1024}).fills.size(), 1024U);
+    EXPECT_EQ(b.remaining(3), 1976U);
+}
+}  // namespace

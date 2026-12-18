@@ -180,7 +180,8 @@ private:
         ledger.apply({ledger.journal().size() + 1, instrument, side, fill.qty, fill.price, fee});
         result.position = {ledger.holding(0).quantity, ledger.holding(1).quantity, ledger.cash()};
     }
-    Book stock, options;
+    // This strategy posts at most one resting order per side on each book.
+    Book stock{2, 1}, options{2, 1};
     OrderId next = 3, bid_id = 0, ask_id = 0;
     double spot = 0, high_water = 0;
     Stress stress{};

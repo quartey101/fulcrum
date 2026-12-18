@@ -1,12 +1,12 @@
 #pragma once
 
-#include <list>
-#include <map>
+#include <algorithm>
+#include <array>
 #include <optional>
 #include <span>
-#include <unordered_map>
 #include <vector>
 
+#include "fulcrum/fixed_index.hpp"
 #include "fulcrum/types.hpp"
 
 namespace fulcrum {
@@ -31,8 +31,47 @@ struct Fill {
 
 enum class Duration { Rest, ImmediateOrCancel, FillOrKill, PostOnly };
 
+class Fills {
+public:
+    static constexpr std::size_t capacity = 1024;
+    // Copy only active slots. Do not clear the unused tail for passive orders.
+    Fills() noexcept {}
+    Fills(const Fills& other) noexcept { *this = other; }
+    Fills& operator=(const Fills& other) noexcept {
+        if (this != &other) {
+            used = other.used;
+            std::copy_n(other.data(), used, storage.data());
+        }
+        return *this;
+    }
+    const Fill* data() const { return storage.data(); }
+    const Fill* begin() const { return data(); }
+    const Fill* end() const { return data() + used; }
+    const Fill& operator[](std::size_t i) const { return storage[i]; }
+    const Fill& at(std::size_t i) const {
+        if (i >= used) throw std::out_of_range("fill");
+        return storage[i];
+    }
+    const Fill& front() const { return at(0); }
+    const Fill& back() const { return at(used - 1); }
+    std::size_t size() const { return used; }
+    bool empty() const { return !used; }
+    void push_back(Fill f) {
+        if (used == capacity) throw std::length_error("execution capacity");
+        storage[used++] = f;
+    }
+    bool operator==(const Fills& b) const { return std::equal(begin(), end(), b.begin(), b.end()); }
+    bool operator==(const std::vector<Fill>& b) const {
+        return std::equal(begin(), end(), b.begin(), b.end());
+    }
+
+private:
+    std::array<Fill, capacity> storage;
+    std::size_t used = 0;
+};
+
 struct Execution {
-    std::vector<Fill> fills;
+    Fills fills;
     Qty expired = 0;
     bool operator==(const Execution&) const = default;
 };
@@ -40,7 +79,7 @@ struct Execution {
 // One instrument. Orders retain FIFO priority within a price level.
 class Book {
 public:
-    Book() = default;
+    explicit Book(std::size_t max_orders = 8192, std::size_t levels_per_side = 4096);
     Book(const Book&) = delete;
     Book& operator=(const Book&) = delete;
 
@@ -55,17 +94,43 @@ public:
     [[nodiscard]] std::vector<Order> snapshot() const;  // bids then asks, best first
 
 private:
-    using Queue = std::list<Order>;
-    using Levels = std::map<Price, Queue>;
-    Levels bids_, asks_;
-    // Both iterators stay valid until their specific level or order is erased.
-    struct Location {
-        Levels::iterator level;
-        Queue::iterator order;
+    using Index = std::uint32_t;
+    static constexpr Index none = UINT32_MAX;
+    struct Node {
+        Order order{};
+        Index prev = none, next = none, level = none;
     };
-    std::unordered_map<OrderId, Location> live_;
-    Levels& levels(Side side);
-    void erase(Location location);
+    // A compressed binary price trie in a flat slab. Each internal node
+    // distinguishes one bit. Leaves store intrusive FIFO endpoints.
+    struct Level {
+        std::uint64_t key{}, bit{};
+        Index parent = none;
+        Index child[2]{none, none};
+        Index head = none, tail = none;
+    };
+    struct Ladder {
+        explicit Ladder(std::size_t limit);
+        std::vector<Level> slots;
+        Index root = none, free = none;
+        std::size_t count = 0;
+        Index take();
+        void release(Index i);
+        Index descend(std::uint64_t key, std::uint64_t stop = 0) const;
+        Index find(Price p) const;
+        Index ensure(Price p);
+        Index first(bool high) const;
+        Index next(Index i, bool high) const;
+        void remove(Index i);
+    };
+    FixedIndex<Index> live_;
+    std::vector<Node> nodes_;
+    Index free_ = 0;
+    Ladder bids_, asks_;
+    Ladder& levels(Side side) { return side == Side::Buy ? bids_ : asks_; }
+    const Ladder& levels(Side side) const { return side == Side::Buy ? bids_ : asks_; }
+    void erase(Index i);
+    void rest(Order order);
+    void append(Index i, Level& level);
+    Execution execute(Order order, Duration duration, Index replacing);
 };
-
 }  // namespace fulcrum
