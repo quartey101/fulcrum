@@ -19,6 +19,7 @@ constexpr auto usage =
     "Usage:\n"
     "  fulcrum replay TAPE.csv [call|put STRIKE DAYS RATE YIELD VOL]\n"
     "  fulcrum study TAPE.csv BAND|off|adaptive|cost|interval [FEE_TICKS DELAY_MS]\n"
+    "  fulcrum itch-day SYMBOL < SESSION.bin\n"
     "  fulcrum itch|itch-legacy SESSION.bin SYMBOL\n"
     "  fulcrum price SPOT call|put STRIKE DAYS RATE YIELD VOL [PREMIUM]\n"
     "  fulcrum portfolio|positions|trades SESSION.txt\n"
@@ -108,6 +109,16 @@ int main(int argc, char** argv) {
                       << v.price << ',' << v.standard_error << ','
                       << v.price - 1.96 * v.standard_error << ','
                       << v.price + 1.96 * v.standard_error << '\n';
+        } else if (command == "itch-day" && argc == 3) {
+            std::ios::sync_with_stdio(false);
+            std::cin.tie(nullptr);
+            const auto s = itch_day(std::cin, argv[2], std::cout);
+            std::cerr << "{\"frames\":" << s.frames << ",\"bytes\":" << s.bytes
+                      << ",\"events\":" << s.events << ",\"snapshots\":" << s.snapshots
+                      << ",\"invalidations\":" << s.invalidations << ",\"OSQMEC_ns\":[";
+            for (std::size_t i = 0; i < s.markers.size(); ++i)
+                std::cerr << (i ? "," : "") << s.markers[i];
+            std::cerr << "]}\n";
         } else if ((command == "itch" || command == "itch-legacy") && argc == 4) {
             std::ifstream feed(argv[2], std::ios::binary);
             if (!feed) throw std::runtime_error("cannot open ITCH file");

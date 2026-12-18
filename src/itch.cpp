@@ -154,12 +154,14 @@ Decode ItchDecoder::decode(std::span<const unsigned char> frame, SeqNum seq,
     return Decode::Ok;
 }
 
-std::size_t itch_quotes(std::istream& feed, std::string_view symbol, std::ostream& csv,
-                        bool detailed) {
+static DayStats scan(std::istream& feed, std::string_view symbol, std::ostream& csv, bool detailed,
+                     bool full_day) {
+    DayStats stats;
+    constexpr std::string_view codes = "OSQMEC";
+    std::size_t marker = 0;
     ItchDecoder decoder(symbol);
     Depth book;
     Bytes msg{};
-    std::size_t count = 0;
     csv << "time_ns,seq,event,price_ticks,ask_ticks,qty" << (detailed ? ",ask_qty\n" : "\n");
     for (SeqNum seq = 1;; ++seq) {
         auto* data = reinterpret_cast<char*>(msg.data());
@@ -171,26 +173,50 @@ std::size_t itch_quotes(std::istream& feed, std::string_view symbol, std::ostrea
         if (!size || !feed.read(data + 2, static_cast<std::streamsize>(size))) {
             throw std::invalid_argument("empty or truncated ITCH frame");
         }
+        stats.frames = seq;
+        stats.bytes += size + 2;
+        if (full_day) {
+            if (marker == codes.size() || (!marker && msg[2] != 'S'))
+                throw std::invalid_argument("frame outside ITCH session");
+            if (msg[2] == 'S') {
+                if (size != 12 || msg[13] != static_cast<unsigned char>(codes[marker]))
+                    throw std::invalid_argument("unexpected ITCH session marker");
+                const auto t = read_be(msg, 7, 6);
+                if ((marker && t < stats.markers[marker - 1]) || t >= 86400000000000ULL)
+                    throw std::invalid_argument("invalid ITCH session timestamp");
+                stats.markers[marker++] = t;
+            }
+        }
         ItchEvent event;
         const auto status = decoder.decode({msg.data(), size + 2}, seq, event);
         if (status == Decode::Skipped) continue;
         if (status == Decode::Malformed) throw std::invalid_argument("malformed ITCH frame");
         book.apply(event);
+        ++stats.events;
         Top top;
         if (!book.snapshot(top, detailed)) continue;
         csv << event.time << ',' << event.seq;
         if (!top.bid) {
+            ++stats.invalidations;
             csv << ",unavailable,0,0,0,0\n";
             continue;
         }
         csv << (detailed ? ",top," : ",stock,") << top.bid << ',' << top.ask << ',' << top.bid_qty;
         if (detailed) csv << ',' << top.ask_qty;
         csv << '\n';
-        ++count;
+        ++stats.snapshots;
     }
     if (!csv) throw std::runtime_error("ITCH output failed");
-    if (!count) throw std::invalid_argument("no usable two-sided quotes for symbol");
-    return count;
+    if (full_day && marker != codes.size()) throw std::invalid_argument("incomplete ITCH day");
+    if (!stats.snapshots) throw std::invalid_argument("no usable two-sided quotes for symbol");
+    return stats;
+}
+DayStats itch_day(std::istream& feed, std::string_view symbol, std::ostream& csv) {
+    return scan(feed, symbol, csv, true, true);
+}
+std::size_t itch_quotes(std::istream& feed, std::string_view symbol, std::ostream& csv,
+                        bool detailed) {
+    return scan(feed, symbol, csv, detailed, false).snapshots;
 }
 
 }  // namespace fulcrum

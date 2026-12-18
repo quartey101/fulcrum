@@ -115,3 +115,23 @@ TEST(Itch, CapacityAndReplaceAreAtomic) {
     EXPECT_EQ(top, (Top{101, 110, 10, 5}));
 }
 }  // namespace
+
+namespace {
+TEST(Itch, RequiresOrderedSessionBoundaries) {
+    auto marker = [](char c) { return be(12, 2) + 'S' + be(0, 4) + be(1, 6) + c; };
+    const auto day = marker('O') + marker('S') + marker('Q') + bid + ask + marker('M') +
+                     marker('E') + marker('C');
+    std::ostringstream out;
+    std::istringstream feed(day);
+    auto stats = fulcrum::itch_day(feed, "XYZ", out);
+    EXPECT_EQ(stats.frames, 8U);
+    EXPECT_EQ(stats.bytes, day.size());
+    EXPECT_EQ(stats.events, 2U);
+    EXPECT_EQ(stats.snapshots, 1U);
+    for (auto bad :
+         {day.substr(14), day.substr(0, day.size() - 14), day + ask, marker('O') + day}) {
+        std::istringstream input(bad);
+        EXPECT_THROW(fulcrum::itch_day(input, "XYZ", out), std::invalid_argument);
+    }
+}
+}  // namespace

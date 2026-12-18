@@ -64,6 +64,13 @@ public:
     bool snapshot(Top& result, bool detailed = true);
 };
 
+struct DayStats {
+    std::uint64_t frames{}, bytes{}, events{}, snapshots{}, invalidations{};
+    std::array<Timestamp, 6> markers{};
+};
+// Full-day mode requires O S Q M E C in order, including the terminal C.
+DayStats itch_day(std::istream& feed, std::string_view symbol, std::ostream& csv);
+
 // Decode two-byte length-prefixed TotalView-ITCH 5.0 messages for one symbol.
 // Emit replay-ready snapshots when the displayed top of book changes.
 std::size_t itch_quotes(std::istream& feed, std::string_view symbol, std::ostream& csv,
