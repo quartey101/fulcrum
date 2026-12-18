@@ -84,7 +84,27 @@ struct Portfolio {
     Price cash = 0;
 };
 
+struct FillStats {
+    std::uint64_t requested{}, filled{}, attempts{}, complete{};
+    void record(std::uint64_t size, std::uint64_t executed) {
+        if (!size || executed > size) throw std::logic_error("invalid fill");
+        if (size > UINT64_MAX - requested) throw std::overflow_error("requested volume");
+        requested += size;
+        filled += executed;
+        ++attempts;
+        if (size == executed) ++complete;
+    }
+    // -1 distinguishes an undefined fraction from an attempted order with no fills.
+    double volume_rate() const {
+        return requested ? static_cast<double>(filled) / static_cast<double>(requested) : -1;
+    }
+    double order_rate() const {
+        return attempts ? static_cast<double>(complete) / static_cast<double>(attempts) : -1;
+    }
+};
+
 struct Result {
+    FillStats option_stats, hedge_stats;
     Portfolio position;
     double pnl = 0;  // marked dollars, initial capital zero
     double delta = 0;

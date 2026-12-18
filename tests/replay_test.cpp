@@ -219,3 +219,32 @@ TEST(Strategy, FeesAndArrivalTime) {
     EXPECT_EQ(r.hedge_fills, 0U);
 }
 }  // namespace
+
+namespace {
+TEST(Strategy, VolumeAndWholeOrderRates) {
+    Strategy cfg;
+    cfg.multiplier = 22;  // 22 * 0.534... rounds to 12 shares
+    std::ostringstream out;
+    const StockQuote thin{start.bid, start.ask, 8};
+    auto r = backtest({{0, 0, thin}, {1, 0, OptionFlow{Side::Buy, 2}}}, cfg, out);
+    EXPECT_EQ(r.hedge_stats.requested, 12U);
+    EXPECT_DOUBLE_EQ(r.hedge_stats.volume_rate(), 8.0 / 12);
+    EXPECT_DOUBLE_EQ(r.hedge_stats.order_rate(), 0);
+    EXPECT_DOUBLE_EQ(r.option_stats.volume_rate(), 0.5);
+    EXPECT_DOUBLE_EQ(r.option_stats.order_rate(), 0);
+    r = backtest({{0, 0, start}, {1, 0, buy}}, cfg, out);
+    EXPECT_DOUBLE_EQ(r.hedge_stats.volume_rate(), 1);
+    EXPECT_DOUBLE_EQ(r.option_stats.volume_rate(), 1);
+    EXPECT_DOUBLE_EQ(r.hedge_stats.order_rate(), 1);
+    EXPECT_DOUBLE_EQ(r.option_stats.order_rate(), 1);
+    r = backtest({{0, 0, start}}, cfg, out);
+    EXPECT_EQ(r.hedge_stats.volume_rate(), -1);
+    EXPECT_EQ(r.option_stats.order_rate(), -1);
+    const std::vector<MarketEvent> tape{{0, 0, start}, {1, 0, buy}, {6, 0, thin}};
+    EXPECT_EQ(backtest(tape, cfg, out).hedge_stats.volume_rate(), 1);
+    cfg.latency = 5;
+    r = backtest(tape, cfg, out);
+    EXPECT_EQ(r.hedge_stats.attempts, 1U);
+    EXPECT_DOUBLE_EQ(r.hedge_stats.volume_rate(), 8.0 / 12);
+}
+}  // namespace

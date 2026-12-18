@@ -145,7 +145,11 @@ int main(int argc, char** argv) {
                       << result.option_fills << " | Hedge fills " << result.hedge_fills
                       << " | Rejected " << result.rejected << " | Contracts "
                       << result.position.contracts << " | Shares " << result.position.shares
-                      << " | Delta " << result.delta << " | Marked P&L $" << result.pnl << '\n';
+                      << " | Delta " << result.delta << " | Marked P&L $" << result.pnl
+                      << " | Hedge fill rate " << result.hedge_stats.volume_rate()
+                      << " | Option fill rate " << result.option_stats.volume_rate()
+                      << " | Hedge full-order rate " << result.hedge_stats.order_rate()
+                      << " | Option full-order rate " << result.option_stats.order_rate() << '\n';
         } else if (command == "price" && (argc == 9 || argc == 10)) {
             price(contract(argv + 3, decimal(argv[2])), argc == 10 ? argv[9] : nullptr);
         } else {

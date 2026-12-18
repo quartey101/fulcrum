@@ -85,6 +85,8 @@ def compare(exe, tape, folder):
                        option_fills=sum(bool(r["option_qty"]) for r in rows),
                        rms_delta=math.sqrt(sum(r["delta"] ** 2 for r in rows) / len(rows)),
                        stress=max(r["stress"] for r in rows))
+        for key in ("hedge_fill_rate", "option_fill_rate", "hedge_full_rate", "option_full_rate"):
+            summary[key] = rows[-1][key]
         experiments.append(dict(summary=summary, rows=rows))
     with (folder / "comparison.csv").open("w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=experiments[0]["summary"].keys())

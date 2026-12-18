@@ -34,13 +34,13 @@ function buckets(field,n,volume){
  });
  return sums;
 }
+const percent=v=>v<0?'—':fmt(100*v,2)+'%';
 function summaryTiles(s){
- const requests=rows.filter(r=>r.event==='buy'||r.event==='sell').length;
- const rate=requests?s.option_fills/requests:0;
+ const rate=Math.max(0,s.option_full_rate);
  const cells=Array.from({length:20},(_,i)=>'<i class="'+(i>=20-Math.round(20*rate)?'lit':'')+'"></i>').join('');
  return '<button class="stat" onclick="activity(0)"><span class="row">Hedge fills '+icon('trend')+'</span><strong>'+fmt(s.hedge_fills,0)+'</strong>'+
  '<span class="thin"><i style="width:'+100*s.hedge_fills/rows.length+'%"></i></span><small>of '+fmt(rows.length,0)+' events</small></button>'+
- '<button class="stat" onclick="activity(1)"><span>Option fills</span><strong>'+fmt(s.option_fills,0)+'</strong><span class="matrix" aria-hidden="true">'+cells+'</span><small>'+fmt(rate*100,0)+'% of orders</small></button>';
+ '<button class="stat" onclick="activity(1)"><span>Option fills</span><strong>'+fmt(s.option_fills,0)+'</strong><span class="matrix" aria-hidden="true">'+cells+'</span><small>'+percent(s.option_full_rate)+' full orders</small></button>';
 }
 function hero(s){
  const ref=selected===3?0:3,diff=s.pnl-cases[ref].summary.pnl;
@@ -82,7 +82,7 @@ function choose(i){
  rangeLow=rows.reduce((v,r)=>Math.min(v,r.spot),Infinity);
  rangeHigh=rows.reduce((v,r)=>Math.max(v,r.spot),-Infinity);
  $('compare').innerHTML=cases.map(({summary:t},k)=>'<tr class="'+(k===i?'active':'')+'"><td><button onclick="choose('+k+')">'+names[k]+'</button></td>'+
-  [usd(t.pnl),usd(t.drawdown),fmt(t.rms_delta),usd(t.stress),fmt(t.turnover,0),t.hedge_fills,t.option_fills].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
+  [usd(t.pnl),usd(t.drawdown),percent(t.hedge_fill_rate),percent(t.option_fill_rate),percent(t.hedge_full_rate),percent(t.option_full_rate),fmt(t.rms_delta),usd(t.stress),fmt(t.turnover,0),t.hedge_fills,t.option_fills].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
  $('insight').textContent=i===0?'The zero-share band requests a hedge after every change in the rounded share target. Select another policy to compare trading activity and exposure.':
   'Compared with the zero-share band, hedge fills changed from '+b.hedge_fills+' to '+s.hedge_fills+' and RMS delta changed from '+fmt(b.rms_delta)+' to '+fmt(s.rms_delta)+' shares.';
  $('chartStats').innerHTML=[['Max drawdown',usd(s.drawdown),'tangerine'],['RMS delta',fmt(s.rms_delta),'green'],['Peak stress',usd(s.stress),'blue']].map(([label,v,c])=>'<div><small><i class="dot" style="background:var(--'+c+')"></i> '+label+'</small><strong>'+v+'</strong></div>').join('');

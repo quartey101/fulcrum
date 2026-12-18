@@ -64,7 +64,8 @@ public:
         out << std::fixed << std::setprecision(6)
             << "time_ns,seq,event,spot,fair,option_qty,option_ticks,expired,hedge_qty,hedge_ticks,"
                "unhedged_qty,bid_ticks,ask_ticks,contracts,shares,cash_ticks,delta,pnl,gamma,vega,"
-               "stress,drawdown,rejections\n";
+               "stress,drawdown,rejections,hedge_fill_rate,option_fill_rate,hedge_full_rate,option_"
+               "full_rate\n";
     }
 
     void on_event(const MarketEvent& event) {
@@ -95,6 +96,7 @@ public:
             const auto exec = options.submit({next++, flow.side, flow.limit, flow.qty},
                                              Duration::ImmediateOrCancel);
             expired = exec.expired;
+            result.option_stats.record(flow.qty, flow.qty - expired);
             for (const auto& fill : exec.fills) {
                 const auto before = pos.contracts;
                 settle(0, opposite(flow.side), fill);
@@ -151,8 +153,9 @@ public:
             << hedge_ticks << ',' << need - traded << ',' << displayed(Side::Buy) << ','
             << displayed(Side::Sell) << ',' << pos.contracts << ',' << pos.shares << ',' << pos.cash
             << ',' << result.delta << ',' << result.pnl << ',' << units * mark.gamma << ','
-            << units * mark.vega / 100 << ',' << loss << ',' << drawdown << ',' << rejections
-            << '\n';
+            << units * mark.vega / 100 << ',' << loss << ',' << drawdown << ',' << rejections << ','
+            << result.hedge_stats.volume_rate() << ',' << result.option_stats.volume_rate() << ','
+            << result.hedge_stats.order_rate() << ',' << result.option_stats.order_rate() << '\n';
     }
 
     Result result;
@@ -294,7 +297,9 @@ private:
         }
         const Order order{next++, side, price, static_cast<Qty>(std::abs(need))};
         if (!approved(order, true)) return 0;
-        for (const auto& fill : stock.submit(order, Duration::ImmediateOrCancel).fills) {
+        const auto exec = stock.submit(order, Duration::ImmediateOrCancel);
+        result.hedge_stats.record(order.qty, order.qty - exec.expired);
+        for (const auto& fill : exec.fills) {
             settle(1, side, fill);
             ++result.hedge_fills;
         }
