@@ -74,3 +74,11 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME Research.IndependentReplay COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/reference_check.py" "$<TARGET_FILE:fulcrum>")
 endif()
+
+if(Python3_Interpreter_FOUND)
+    add_test(NAME Research.WalkForward COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/walk_test.py")
+    add_test(NAME Research.HeldOut COMMAND "${Python3_EXECUTABLE}" -B
+        "${PROJECT_SOURCE_DIR}/tools/walk_forward.py" --exe "$<TARGET_FILE:fulcrum>"
+        --synthetic 4 --train 2 --test 2 --out "${CMAKE_CURRENT_BINARY_DIR}/walk")
+endif()

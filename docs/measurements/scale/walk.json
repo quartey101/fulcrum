@@ -1,0 +1,26 @@
+{
+  "source": "synthetic",
+  "policies": [
+    "10",
+    "0",
+    "30",
+    "adaptive",
+    "cost",
+    "interval",
+    "off"
+  ],
+  "baseline": "10",
+  "train": 12,
+  "test": 3,
+  "penalty": 0.5,
+  "fee_ticks": 2,
+  "delay_ms": 1,
+  "folds": 8,
+  "held_out": 24,
+  "wins": 21,
+  "mean_difference": 116.66511666666666,
+  "total_pnl": 6346.44912,
+  "worst_session_drawdown": 221.36312,
+  "fixed_total_pnl": 3546.48632,
+  "fixed_worst_session_drawdown": 29.875226
+}
