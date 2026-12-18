@@ -81,3 +81,11 @@ The surrogate is evaluated against separate analytical examples. The quoting
 and stress paths continue to use full analytical revaluation. A prediction
 error therefore cannot silently change the execution ledger. The trade-off
 is that the experiment measures approximation error separately from P&L.
+
+## D14. Normalize before reconstructing displayed orders
+
+A decoder binds the selected symbol to its locate code on the first valid add.
+Frame sequence counts skipped messages. The event carries no owning storage.
+Only adds supply a side. Replacements inherit it from the referenced order.
+C messages carry the execution price, but depth reductions use the resting price.
+Historical messages never trigger simulated matching, even on a crossed feed.

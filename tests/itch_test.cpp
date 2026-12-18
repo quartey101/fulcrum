@@ -58,3 +58,42 @@ TEST(Itch, AsymmetricDepthAndInvalidations) {
     EXPECT_NE(csv.str().find("3,unavailable,0,0,0,0"), std::string::npos);
 }
 }  // namespace
+
+#include <fstream>
+namespace {
+using namespace fulcrum;
+TEST(Itch, OriginalFeedGoldens) {
+    for (std::string name : {"top", "legacy", "demo"}) {
+        std::ifstream raw(FULCRUM_GOLDEN + name + ".bin", std::ios::binary),
+            golden(FULCRUM_GOLDEN + name + ".csv", std::ios::binary);
+        ASSERT_TRUE(raw && golden);
+        std::ostringstream out, expected;
+        expected << golden.rdbuf();
+        itch_quotes(raw, name == "demo" ? "DEMO" : "XYZ", out, name != "legacy");
+        EXPECT_EQ(out.str(), expected.str());
+    }
+}
+TEST(Itch, ExactNormalizedEvents) {
+    ItchDecoder decoder("XYZ");
+    ItchEvent e{};
+    auto decode = [&](const std::string& s) {
+        return decoder.decode({reinterpret_cast<const unsigned char*>(s.data()), s.size()}, 5, e);
+    };
+    constexpr auto t = 50000000000ULL;
+    auto check = [&](const std::string& s, ItchEvent expected) {
+        ASSERT_EQ(decode(s), Decode::Ok);
+        EXPECT_EQ(e, expected);
+    };
+    check(bid, {t, 5, ItchType::Add, Side::Buy, 995000, 100, 1});
+    check(ask, {t, 5, ItchType::Add, Side::Sell, 996000, 80, 2});
+    check(frame('E', 1, be(40, 4) + be(1, 8)), {t, 5, ItchType::Execute, {}, 0, 40, 1});
+    check(frame('C', 2, be(30, 4) + be(11, 8) + "Y" + be(995500, 4)),
+          {t, 5, ItchType::Execute, {}, 995500, 30, 2});
+    check(frame('D', 1, ""), {t, 5, ItchType::Delete, {}, 0, 0, 1});
+    check(frame('U', 1, be(3, 8) + be(100, 4) + be(995100, 4)),
+          {t, 5, ItchType::Replace, {}, 995100, 100, 1, 3});
+    check(frame('X', 1, be(15, 4)), {t, 5, ItchType::Cancel, {}, 0, 15, 1});
+    EXPECT_EQ(decode(frame('D', 2, "", 9)), Decode::Skipped);
+    EXPECT_EQ(decode(bid.substr(1)), Decode::Malformed);
+}
+}  // namespace

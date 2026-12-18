@@ -1,0 +1,4 @@
+time_ns,seq,event,price_ticks,ask_ticks,qty,ask_qty
+50000000000,2,top,995000,996000,100,80
+50000000000,3,unavailable,0,0,0,0
+50000000000,4,top,995000,996000,100,80

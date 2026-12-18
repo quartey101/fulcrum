@@ -58,3 +58,5 @@ add_test(NAME Cli.Portfolio COMMAND fulcrum portfolio "${PROJECT_SOURCE_DIR}/exa
 set_tests_properties(Cli.Portfolio PROPERTIES PASS_REGULAR_EXPRESSION "order,halted,0,7")
 add_test(NAME Cli.Hedge COMMAND fulcrum portfolio "${PROJECT_SOURCE_DIR}/examples/hedge.txt")
 set_tests_properties(Cli.Hedge PROPERTIES PASS_REGULAR_EXPRESSION "hedge,accepted/accepted")
+
+target_compile_definitions(fulcrum_tests PRIVATE FULCRUM_GOLDEN="${PROJECT_SOURCE_DIR}/tests/golden/")
