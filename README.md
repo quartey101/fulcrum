@@ -142,6 +142,9 @@ python3 -B tests/reference_check.py build/release/fulcrum
 ./build/release/bench/fulcrum_architecture
 ./build/release/bench/fulcrum_reprice
 ./build/release/bench/fulcrum_latency
+./build/release/bench/fulcrum_order_latency
+# From a git checkout with the pre-optimization revision available
+python3 bench/compare_orders.py > orders.csv
 ```
 
 For the six-view report and dashboard checks run the following after building.
@@ -150,6 +153,13 @@ For the six-view report and dashboard checks run the following after building.
 python3 tools/research.py --evidence examples/evidence
 node tests/report_test.cjs out/research/Fulcrum.html
 ```
+
+The [order benchmark](docs/order-latency.md) compares the same two-sided
+workload before and after the Book optimization. On an Apple M1, median
+time per order in 128-call batches fell 82% for passive inserts at existing
+prices, 29% for cancellations and 83% for passive reprices. Same-price
+reductions took 4% longer. The report separates individual latency from
+batch averages and includes all eight pairs of runs.
 
 The [independent Python model](docs/reference-backtest.md) reconstructs the
 entire replay ledger directly from the tape. The [measurement record](docs/measurements.md)

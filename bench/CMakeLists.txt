@@ -26,3 +26,8 @@ if(FULCRUM_BUILD_TESTS)
     add_test(NAME Concurrency.OrderedTransfer COMMAND fulcrum_architecture)
     set_tests_properties(Concurrency.OrderedTransfer PROPERTIES TIMEOUT 120)
 endif()
+
+add_executable(fulcrum_order_latency order_latency.cpp)
+target_link_libraries(fulcrum_order_latency PRIVATE fulcrum::core)
+fulcrum_set_warnings(fulcrum_order_latency)
+fulcrum_apply_native_arch(fulcrum_order_latency)

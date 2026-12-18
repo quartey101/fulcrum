@@ -1,0 +1,33 @@
+Apple clang version 21.0.0 (clang-2100.4.1.1)
+Target: arm64-apple-darwin27.0.0
+Thread model: posix
+InstalledDir: /Library/Developer/CommandLineTools/usr/bin
+baseline ea6e6c6c6c93e01a2cc9ad0b99b1c3173cbbc645
+before input SHA256 3816c4817f29d8f86b3f3655f916702c6cbf4f83c29e8bf1167f77b1f09bd432
+after input SHA256 fcabae69e5415c1b0f79035eeb707b999c12932e41365fd3547867683473246e
+Medians across runs, ns/op (batch 128 measures block averages)
+version operation batch p50 p99 p99.9
+before submit 1 125.00 167.00 209.00
+before submit 128 102.54 116.86 122.56
+before new_level 1 125.00 209.00 250.00
+before new_level 128 118.81 132.98 140.62
+before cancel 1 0.00 42.00 84.00
+before cancel 128 18.23 21.81 22.62
+before modify 1 125.00 208.00 250.00
+before modify 128 117.51 130.05 133.63
+before reduce 1 0.00 42.00 62.50
+before reduce 128 7.81 9.77 10.58
+before grow 1 125.00 187.50 229.50
+before grow 128 110.35 121.58 125.65
+after submit 1 0.00 42.00 84.00
+after submit 128 18.23 21.64 25.39
+after new_level 1 125.00 167.00 209.00
+after new_level 128 87.24 95.70 100.10
+after cancel 1 0.00 42.00 83.00
+after cancel 128 12.86 15.62 16.60
+after modify 1 0.00 42.00 83.50
+after modify 128 19.53 22.30 23.76
+after reduce 1 0.00 42.00 83.00
+after reduce 128 8.14 10.41 11.07
+after grow 1 0.00 42.00 83.00
+after grow 128 9.11 11.39 11.88

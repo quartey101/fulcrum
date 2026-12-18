@@ -47,15 +47,32 @@ public:
         return s.used ? &s.value : nullptr;
     }
     void add(OrderId k, T v) {
+        emplace(k, [&] { return v; });
+    }
+    // The factory runs only after validation and must not mutate this index.
+    template <class Factory>
+    void emplace(OrderId k, Factory make) {
         auto& s = slots[probe(k)];
         if (s.used) throw std::invalid_argument("duplicate order id");
         if (full()) throw std::length_error("live order capacity");
-        s = {k, v, true};
+        s = {k, make(), true};
         ++count;
     }
     void erase(OrderId k) {
         auto hole = probe(k);
         if (!slots[hole].used) throw std::logic_error("missing order id");
+        erase_at(hole);
+    }
+    bool extract(OrderId k, T& value) {
+        auto hole = probe(k);
+        if (!slots[hole].used) return false;
+        value = slots[hole].value;
+        erase_at(hole);
+        return true;
+    }
+
+private:
+    void erase_at(std::size_t hole) {
         for (auto j = (hole + 1) & mask; slots[j].used; j = (j + 1) & mask) {
             auto base = home(slots[j].key);
             // Move a key only if its probe chain passes through the hole.

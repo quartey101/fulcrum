@@ -107,7 +107,8 @@ Each price holds an intrusive doubly linked FIFO. A compressed binary trie
 uses a flat array of at most twice the price limit minus one entries per side.
 Flipping the sign bit preserves signed price order. Each traversal tests at
 most 64 bits. Deletion splices a leaf and its parent out in constant time.
-The ID table is expected constant time, with linear worst-case probing.
+Removing the best leaf also requires finding its successor. The ID table
+is expected constant time, with linear worst-case probing.
 
 Execution owns up to 1,024 fills inline, including iceberg slices. Fills
 supports iteration, indexing, at, data, front, back, empty, size, push_back
@@ -117,3 +118,22 @@ before mutation. Insufficient FOK liquidity still expires the entire order.
 Insufficient storage throws std::length_error and preserves existing orders.
 The zero-allocation scope excludes construction, snapshot, restore, thrown
 errors, venue reports, journals and CSV formatting.
+
+## D16. Keep the trie authoritative and reuse price and order indices
+
+Each side retains its best leaf. A direct-mapped array holds recently
+used leaf indices. Its capacity is twice the price limit rounded up to
+a power of two, adding 64 KiB across both sides at default capacity.
+Insertion verifies the entire signed-price key before using a hint.
+A collision falls back to the trie. Removal clears a matching hint
+before recycling the leaf. A new split walks back from the neighboring
+leaf using parent links.
+
+Passive submissions check duplication and order capacity in one probe
+sequence before creating a level. Cancellation extracts the node index
+while deleting its ID. Passive repricing keeps that ID and node, moving
+it to the destination FIFO tail. A singleton can release its level first.
+A shared level requires reserving the destination before detaching.
+Size increases lose priority and refresh the displayed slice. Reductions
+retain priority. Marketable replacements still use the matching path,
+including its capacity checks before mutation.

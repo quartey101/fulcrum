@@ -13,7 +13,12 @@ std::size_t slots_for(std::size_t limit) {
     return limit * 2 - 1;
 }
 }  // namespace
-Book::Ladder::Ladder(std::size_t limit) : slots(slots_for(limit)), free(0) {
+Book::Ladder::Ladder(std::size_t limit, bool descending)
+    : slots(slots_for(limit)),
+      hints(std::bit_ceil(2 * limit), none),
+      shift(64 - std::countr_zero(hints.size())),
+      high(descending),
+      free(0) {
     for (Index i = 1; i < slots.size(); ++i) slots[i - 1].parent = i;
 }
 Book::Index Book::Ladder::take() {
@@ -27,9 +32,9 @@ void Book::Ladder::release(Index i) {
     slots[i].parent = free;
     free = i;
 }
-Book::Index Book::Ladder::descend(std::uint64_t key, std::uint64_t stop) const {
+Book::Index Book::Ladder::descend(std::uint64_t key) const {
     Index i = root;
-    while (i != none && slots[i].bit > stop) i = slots[i].child[(key & slots[i].bit) != 0];
+    while (i != none && slots[i].bit) i = slots[i].child[(key & slots[i].bit) != 0];
     return i;
 }
 Book::Index Book::Ladder::find(Price p) const {
@@ -37,21 +42,36 @@ Book::Index Book::Ladder::find(Price p) const {
     auto i = descend(k);
     return i != none && slots[i].key == k ? i : none;
 }
+std::size_t Book::Ladder::bucket(std::uint64_t key) const {
+    return (key * 0x9e3779b97f4a7c15ULL) >> shift;
+}
 Book::Index Book::Ladder::ensure(Price p) {
     const auto k = key_for(p);
+    auto& hint = hints[bucket(k)];
+    if (hint != none && slots[hint].key == k) return hint;
+    hint = insert(k);
+    return hint;
+}
+Book::Index Book::Ladder::insert(std::uint64_t k) {
     auto leaf = descend(k);
     if (leaf != none && slots[leaf].key == k) return leaf;
     if (count == (slots.size() + 1) / 2) throw std::length_error("price level capacity");
     Index added = take();
     slots[added].key = k;
     ++count;
+    if (best == none || (high ? k > slots[best].key : k < slots[best].key)) best = added;
     if (leaf == none) {
         root = added;
         return added;
     }
     // Insert a branch above the first less significant differing bit.
     auto split = std::bit_floor(k ^ slots[leaf].key);
-    Index old = descend(k, split), parent = slots[old].parent;
+    // Walk back from the neighboring leaf instead of descending from root twice.
+    Index old = leaf, parent = slots[old].parent;
+    while (parent != none && slots[parent].bit < split) {
+        old = parent;
+        parent = slots[old].parent;
+    }
     auto branch = take();
     auto& fork = slots[branch];
     fork.bit = split;
@@ -67,6 +87,9 @@ Book::Index Book::Ladder::ensure(Price p) {
     return added;
 }
 void Book::Ladder::remove(Index i) {
+    auto& hint = hints[bucket(slots[i].key)];
+    if (hint == i) hint = none;
+    if (best == i) best = next(i);
     auto parent = slots[i].parent;
     if (parent == none)
         root = none;
@@ -83,12 +106,7 @@ void Book::Ladder::remove(Index i) {
     release(i);
     --count;
 }
-Book::Index Book::Ladder::first(bool high) const {
-    auto i = root;
-    while (i != none && slots[i].bit) i = slots[i].child[high];
-    return i;
-}
-Book::Index Book::Ladder::next(Index i, bool high) const {
+Book::Index Book::Ladder::next(Index i) const {
     while (slots[i].parent != none) {
         auto parent = slots[i].parent;
         if (slots[parent].child[high] == i) {
@@ -102,13 +120,17 @@ Book::Index Book::Ladder::next(Index i, bool high) const {
 }
 
 Book::Book(std::size_t max_orders, std::size_t levels_per_side)
-    : live_(max_orders), nodes_(max_orders), bids_(levels_per_side), asks_(levels_per_side) {
+    : live_(max_orders),
+      nodes_(max_orders),
+      bids_(levels_per_side, true),
+      asks_(levels_per_side, false) {
     for (Index i = 1; i < nodes_.size(); ++i) nodes_[i - 1].next = i;
 }
 Price Book::best(Side side) const {
     const auto& lane = levels(side);
-    auto i = lane.first(side == Side::Buy);
-    return i == none ? kNoPrice : nodes_[lane.slots[i].head].order.price;
+    auto i = lane.best;
+    return i == none ? kNoPrice
+                     : std::bit_cast<Price>(lane.slots[i].key ^ (std::uint64_t{1} << 63));
 }
 void Book::append(Index i, Level& level) {
     auto& node = nodes_[i];
@@ -120,18 +142,23 @@ void Book::append(Index i, Level& level) {
         nodes_[level.tail].next = i;
     level.tail = i;
 }
-void Book::rest(Order order) {
-    if (free_ == none) throw std::length_error("live order capacity");
-    auto& lane = levels(order.side);
-    Index level = lane.ensure(order.price);
-    Index i = free_;
-    free_ = nodes_[i].next;
-    nodes_[i].order = order;
-    nodes_[i].level = level;
-    append(i, lane.slots[level]);
-    live_.add(order.id, i);
+bool Book::passive(Side side, Price price) const {
+    const auto other = best(opposite(side));
+    return other == kNoPrice || (side == Side::Buy ? price < other : price > other);
 }
-void Book::erase(Index i) {
+void Book::rest(Order order) {
+    live_.emplace(order.id, [&] {
+        auto& lane = levels(order.side);
+        Index level = lane.ensure(order.price);
+        Index i = free_;
+        free_ = nodes_[i].next;
+        nodes_[i].order = order;
+        nodes_[i].level = level;
+        append(i, lane.slots[level]);
+        return i;
+    });
+}
+void Book::unlink(Index i) {
     auto& node = nodes_[i];
     auto& lane = levels(node.order.side);
     auto& level = lane.slots[node.level];
@@ -144,32 +171,71 @@ void Book::erase(Index i) {
     else
         level.tail = node.prev;
     if (level.head == none) lane.remove(node.level);
-    live_.erase(node.order.id);
-    node.next = free_;
+}
+void Book::release(Index i) {
+    unlink(i);
+    nodes_[i].next = free_;
     free_ = i;
 }
+void Book::erase(Index i) {
+    live_.erase(nodes_[i].order.id);
+    release(i);
+}
 bool Book::cancel(OrderId id) {
-    auto pos = live_.find(id);
-    if (!pos) return false;
-    erase(*pos);
+    Index i;
+    if (!live_.extract(id, i)) return false;
+    release(i);
     return true;
 }
 Execution Book::modify(OrderId id, Price price, Qty qty) {
     if (!qty || price == kNoPrice) throw std::invalid_argument("invalid replacement");
     auto pos = live_.find(id);
     if (!pos) throw std::out_of_range("missing order");
-    auto& o = nodes_[*pos].order;
+    const auto i = *pos;
+    auto& node = nodes_[i];
+    auto& o = node.order;
     if (o.price == price && qty <= o.qty) {
         o.qty = qty;
         o.visible = std::min(o.visible, qty);
         return {};
     }
-    return execute({id, o.side, price, qty, std::min(o.peak, qty)}, Duration::Rest, *pos);
+    Order replacement{id, o.side, price, qty, std::min(o.peak, qty)};
+    auto& lane = levels(o.side);
+    if (price == o.price) {
+        // Size increases lose priority, but a tail order is already last.
+        if (node.next != none) {
+            unlink(i);
+            append(i, lane.slots[node.level]);
+        }
+    } else {
+        if (!passive(o.side, price)) return execute(replacement, Duration::Rest, i);
+        // A singleton releases a price slot. Otherwise reserve the destination
+        // before unlinking so a full ladder rejects without changing priority.
+        if (node.prev == none && node.next == none) {
+            unlink(i);
+            node.level = lane.ensure(price);
+        } else {
+            const auto destination = lane.ensure(price);
+            unlink(i);
+            node.level = destination;
+        }
+        append(i, lane.slots[node.level]);
+    }
+    replacement.visible = replacement.peak;
+    o = replacement;
+    return {};
 }
 Execution Book::submit(Order order, Duration duration) {
-    if (!order.qty || live_.find(order.id)) throw std::invalid_argument("zero size or live ID");
+    if (!order.qty) throw std::invalid_argument("zero size");
     if (order.visible || order.peak > order.qty || (order.peak && order.price == kNoPrice))
         throw std::invalid_argument("invalid display quantity");
+    if (order.price != kNoPrice && (duration == Duration::Rest || duration == Duration::PostOnly) &&
+        passive(order.side, order.price)) {
+        order.visible = order.peak;
+        rest(order);
+        return {};
+    }
+    if (live_.find(order.id)) throw std::invalid_argument("duplicate order id");
     return execute(order, duration, none);
 }
 Execution Book::execute(Order order, Duration duration, Index replacing) {
@@ -182,7 +248,7 @@ Execution Book::execute(Order order, Duration duration, Index replacing) {
         auto p = nodes_[contra.slots[i].head].order.price;
         return market || (high ? p >= order.price : p <= order.price);
     };
-    auto level = contra.first(high);
+    auto level = contra.best;
     if (duration == Duration::PostOnly && (market || crosses(level)))
         throw std::invalid_argument("post-only would take liquidity");
     const bool may_rest = !market && (duration == Duration::Rest || duration == Duration::PostOnly);
@@ -191,7 +257,7 @@ Execution Book::execute(Order order, Duration duration, Index replacing) {
     if (bounded || duration == Duration::FillOrKill || order.qty > Fills::capacity) {
         Qty left = order.qty;
         bool frees = false;
-        for (auto l = level; left && crosses(l); l = contra.next(l, high)) {
+        for (auto l = level; left && crosses(l); l = contra.next(l)) {
             for (auto i = contra.slots[l].head; left && i != none; i = nodes_[i].next) {
                 const auto n = nodes_[i].order.qty;
                 if (left >= n) frees = true;
@@ -212,7 +278,7 @@ Execution Book::execute(Order order, Duration duration, Index replacing) {
         if (order.qty > Fills::capacity) {
             std::size_t fills = 0;
             Qty target = order.qty - left;
-            for (auto l = level; target; l = contra.next(l, high)) {
+            for (auto l = level; target; l = contra.next(l)) {
                 bool more = true;
                 for (std::uint64_t round = 0; target && more; ++round) {
                     more = false;
@@ -246,7 +312,7 @@ Execution Book::execute(Order order, Duration duration, Index replacing) {
         if (!maker.qty) {
             bool last = node.next == none;
             erase(i);
-            if (last && order.qty) level = contra.first(high);
+            if (last && order.qty) level = contra.best;
         } else if (maker.peak && !maker.visible) {
             maker.visible = std::min(maker.peak, maker.qty);
             if (node.next != none) {
@@ -303,8 +369,7 @@ std::vector<Order> Book::snapshot() const {
     std::vector<Order> result;
     for (auto side : {Side::Buy, Side::Sell}) {
         auto& lane = levels(side);
-        bool high = side == Side::Buy;
-        for (auto l = lane.first(high); l != none; l = lane.next(l, high)) {
+        for (auto l = lane.best; l != none; l = lane.next(l)) {
             for (auto i = lane.slots[l].head; i != none; i = nodes_[i].next)
                 result.push_back(nodes_[i].order);
         }

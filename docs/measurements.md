@@ -1,5 +1,9 @@
 # Fulcrum verification record
 
+This records the original fixed-capacity implementation at ea6e6c6.
+See the [subsequent order benchmark](order-latency.md) for the optimized
+Book, including the full rerun and the two-sided comparison.
+
 Measured on an Apple M1, 8 GiB RAM, macOS 27.0 build 26A428, Darwin arm64,
 Apple Clang 21.0.0.21000401, C++20, Ninja, Python 3.14.7. Timing runs used
 the release preset with -O3 -DNDEBUG -march=native. The exact commands below

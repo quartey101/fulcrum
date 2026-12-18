@@ -109,17 +109,22 @@ private:
         Index head = none, tail = none;
     };
     struct Ladder {
-        explicit Ladder(std::size_t limit);
+        Ladder(std::size_t limit, bool high);
         std::vector<Level> slots;
-        Index root = none, free = none;
+        // Direct-mapped hints. Only the trie owns levels and orders them.
+        std::vector<Index> hints;
+        int shift;
+        bool high;
+        Index root = none, free = none, best = none;
+        std::size_t bucket(std::uint64_t key) const;
+        Index insert(std::uint64_t key);
         std::size_t count = 0;
         Index take();
         void release(Index i);
-        Index descend(std::uint64_t key, std::uint64_t stop = 0) const;
+        Index descend(std::uint64_t key) const;
         Index find(Price p) const;
         Index ensure(Price p);
-        Index first(bool high) const;
-        Index next(Index i, bool high) const;
+        Index next(Index i) const;
         void remove(Index i);
     };
     FixedIndex<Index> live_;
@@ -128,6 +133,9 @@ private:
     Ladder bids_, asks_;
     Ladder& levels(Side side) { return side == Side::Buy ? bids_ : asks_; }
     const Ladder& levels(Side side) const { return side == Side::Buy ? bids_ : asks_; }
+    bool passive(Side side, Price price) const;
+    void unlink(Index i);
+    void release(Index i);
     void erase(Index i);
     void rest(Order order);
     void append(Index i, Level& level);

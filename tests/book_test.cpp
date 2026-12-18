@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <limits>
 #include <random>
 #include <stdexcept>
 
@@ -215,6 +216,57 @@ TEST(Book, TinyDifferentialAndCapacityReuse) {
     }
     EXPECT_GT(rejected, 0U);
 }
+TEST(Book, FullBookReusesPriceAndPreservesIcebergPriority) {
+    Book b(3, 2);
+    b.submit({1, Side::Sell, 10, 9, 3});
+    b.submit({2, Side::Sell, 10, 2});
+    b.submit({3, Side::Sell, 20, 2});
+    b.submit({4, Side::Buy, kNoPrice, 1});
+    EXPECT_EQ(b.depth(Side::Sell, 10), 4U);
+    b.modify(1, 10, 12);
+    EXPECT_EQ(b.depth(Side::Sell, 10), 5U);
+    EXPECT_EQ(b.snapshot().front().id, 2U);
+    const auto before = b.snapshot();
+    EXPECT_THROW(b.modify(1, 15, 7), std::length_error);
+    EXPECT_THROW(b.submit({1, Side::Sell, 30, 1}), std::invalid_argument);
+    EXPECT_EQ(b.snapshot(), before);
+    b.modify(3, 5, 4);
+    EXPECT_EQ(b.best(Side::Sell), 5);
+    b.modify(1, 5, 2);
+    EXPECT_EQ(b.snapshot(),
+              (std::vector<Order>{
+                  {3, Side::Sell, 5, 4}, {1, Side::Sell, 5, 2, 2, 2}, {2, Side::Sell, 10, 2}}));
+    EXPECT_EQ(b.modify(2, 5, 1).expired, 0U);
+    EXPECT_TRUE(b.cancel(1));
+    EXPECT_EQ(b.submit({5, Side::Buy, 5, 5}).fills,
+              (std::vector<Fill>{{3, 5, 5, 4}, {2, 5, 5, 1}}));
+    EXPECT_EQ(b.best(Side::Sell), kNoPrice);
+}
+
+TEST(Book, PriceHintsSurviveCollisionsRemovalAndRestore) {
+    Book b(6, 2);
+    // 0 and 5 share a bucket in a four-entry Fibonacci hash.
+    constexpr auto hi = std::numeric_limits<Price>::max();
+    constexpr auto lo = kNoPrice + 1;
+    for (auto side : {Side::Buy, Side::Sell}) {
+        b.submit({1, side, 0, 1});
+        b.submit({2, side, 5, 1});
+        b.submit({3, side, 0, 1});
+        EXPECT_THROW(b.submit({4, side, hi, 1}), std::length_error);
+        EXPECT_TRUE(b.cancel(2));
+        b.submit({4, side, hi, 1});
+        b.restore(b.snapshot());
+        b.modify(4, lo, 1);
+        EXPECT_EQ(b.best(side), side == Side::Buy ? 0 : lo);
+        EXPECT_EQ(b.depth(side, 0), 2U);
+        EXPECT_TRUE(b.cancel(1));
+        EXPECT_TRUE(b.cancel(3));
+        EXPECT_EQ(b.best(side), lo);
+        EXPECT_TRUE(b.cancel(4));
+        EXPECT_EQ(b.best(side), kNoPrice);
+    }
+}
+
 TEST(Book, CapacityFailureDoesNotMutate) {
     Book b(3, 1);
     b.submit({1, Side::Buy, 10, 1});
