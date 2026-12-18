@@ -5,6 +5,10 @@ against a market maker, follow its stock hedges, and compare the resulting
 inventory, trading costs and exposure. All activity stays local. There is no
 broker connection or live order routing.
 
+For full-day Nasdaq replay, Linux profiling, a loopback TCP exchange,
+multicore matching and walk-forward evaluation, see the
+[command and protocol guide](docs/scale.md) and [measured results](docs/scale-results.md).
+
 ## Run the experiment
 
 Use CMake 3.25+, Ninja and a C++20 compiler. The research report uses Python
@@ -154,7 +158,7 @@ python3 tools/research.py --evidence examples/evidence
 node tests/report_test.cjs out/research/Fulcrum.html
 ```
 
-The [order benchmark](docs/order-latency.md) compares the same two-sided
+The [first order benchmark](docs/order-latency.md) compares the same two-sided
 workload before and after the Book optimization. On an Apple M1, median
 time per order in 128-call batches fell 82% for passive inserts at existing
 prices, 29% for cancellations and 83% for passive reprices. Same-price

@@ -82,3 +82,9 @@ if(Python3_Interpreter_FOUND)
         "${PROJECT_SOURCE_DIR}/tools/walk_forward.py" --exe "$<TARGET_FILE:fulcrum>"
         --synthetic 4 --train 2 --test 2 --out "${CMAKE_CURRENT_BINARY_DIR}/walk")
 endif()
+
+find_program(FULCRUM_GZIP gzip)
+if(Python3_Interpreter_FOUND AND FULCRUM_GZIP)
+    add_test(NAME Feed.FullDayArchive COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/day_test.py" "$<TARGET_FILE:fulcrum>")
+endif()

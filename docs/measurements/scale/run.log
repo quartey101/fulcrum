@@ -1,0 +1,25 @@
+workload,samples,p50_ns,p95_ns,p99_ns,p999_ns,max_ns
+clock_pair,100000,0,42,42,42,125
+old_add_cancel,100000,83,84,125,250,28583
+old_match_refill,100000,208,209,292,334,11666
+old_submit,100000,42,83,84,125,208
+old_cancel,100000,42,42,42,125,209
+old_modify,100000,83,84,84,167,9458
+add_cancel,100000,42,83,84,125,208
+match_refill,100000,84,125,166,167,1958
+submit,100000,41,42,84,125,167
+cancel,100000,0,42,42,84,3042
+modify,100000,0,42,42,83,125
+Darwin-arm64 AppleClang 21.0.0.21000401 Release -march=native
+ITCH frames=129024 old=72576 new=0
+Book operations=200000 old=408570 new=0
+BM_SumTicks/1024_median                       0.320 ns        0.320 ns            5 items_per_second=3.2006T/s
+BM_SumTicks/65536_median                      0.333 ns        0.328 ns            5 items_per_second=199.515T/s
+BM_Match<control::Book>/1_median                125 ns          116 ns            5
+BM_Match<control::Book>/1024_median            81.6 ns         81.5 ns            5
+BM_Match<Book>/1_median                        29.4 ns         29.2 ns            5
+BM_Match<Book>/1024_median                     31.6 ns         30.0 ns            5
+BM_Valuation_median                            40.3 ns         36.6 ns            5
+BM_Surrogate_median                             149 ns          145 ns            5
+BM_Depth<fulcrum::control::Depth>_median    5888748 ns      5880735 ns            5 items_per_second=22.2884M/s
+BM_Depth<fulcrum::Depth>_median             3215830 ns      3215397 ns            5 items_per_second=40.7639M/s

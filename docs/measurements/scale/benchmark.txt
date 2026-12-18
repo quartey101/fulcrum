@@ -1,0 +1,59 @@
+Unable to determine clock rate from sysctl: hw.cpufrequency: No such file or directory
+This does not affect benchmark measurements, only the metadata output.
+***WARNING*** Failed to set thread affinity. Estimated CPU frequency may be incorrect.
+2026-12-18T15:11:09-06:00
+Running ./build/release/bench/fulcrum_bench
+Run on (8 X 24 MHz CPU s)
+CPU Caches:
+  L1 Data 64 KiB
+  L1 Instruction 128 KiB
+  L2 Unified 4096 KiB (x8)
+Load Average: 7.99, 10.10, 11.87
+fulcrum.build_type: Release
+fulcrum.compiler: AppleClang 21.0.0.21000401
+fulcrum.native_flag: -march=native
+fulcrum.sanitizers: none
+fulcrum.system: Darwin-arm64
+---------------------------------------------------------------------------------------------------
+Benchmark                                         Time             CPU   Iterations UserCounters...
+---------------------------------------------------------------------------------------------------
+BM_SumTicks/1024_mean                         0.344 ns        0.324 ns            5 items_per_second=3.16507T/s
+BM_SumTicks/1024_median                       0.320 ns        0.320 ns            5 items_per_second=3.2006T/s
+BM_SumTicks/1024_stddev                       0.057 ns        0.012 ns            5 items_per_second=108.786G/s
+BM_SumTicks/1024_cv                           16.46 %          3.60 %             5 items_per_second=3.44%
+BM_SumTicks/65536_mean                        0.428 ns        0.340 ns            5 items_per_second=193.761T/s
+BM_SumTicks/65536_median                      0.333 ns        0.328 ns            5 items_per_second=199.515T/s
+BM_SumTicks/65536_stddev                      0.141 ns        0.024 ns            5 items_per_second=13.0102T/s
+BM_SumTicks/65536_cv                          32.95 %          7.16 %             5 items_per_second=6.71%
+BM_Match<control::Book>/1_mean                  124 ns          117 ns            5
+BM_Match<control::Book>/1_median                125 ns          116 ns            5
+BM_Match<control::Book>/1_stddev               10.4 ns         3.46 ns            5
+BM_Match<control::Book>/1_cv                   8.35 %          2.97 %             5
+BM_Match<control::Book>/1024_mean              81.9 ns         81.7 ns            5
+BM_Match<control::Book>/1024_median            81.6 ns         81.5 ns            5
+BM_Match<control::Book>/1024_stddev           0.669 ns        0.471 ns            5
+BM_Match<control::Book>/1024_cv                0.82 %          0.58 %             5
+BM_Match<Book>/1_mean                          29.3 ns         29.2 ns            5
+BM_Match<Book>/1_median                        29.4 ns         29.2 ns            5
+BM_Match<Book>/1_stddev                       0.129 ns        0.101 ns            5
+BM_Match<Book>/1_cv                            0.44 %          0.35 %             5
+BM_Match<Book>/1024_mean                       31.7 ns         30.1 ns            5
+BM_Match<Book>/1024_median                     31.6 ns         30.0 ns            5
+BM_Match<Book>/1024_stddev                     1.13 ns        0.307 ns            5
+BM_Match<Book>/1024_cv                         3.56 %          1.02 %             5
+BM_Valuation_mean                              39.8 ns         37.3 ns            5
+BM_Valuation_median                            40.3 ns         36.6 ns            5
+BM_Valuation_stddev                            2.44 ns         1.22 ns            5
+BM_Valuation_cv                                6.12 %          3.26 %             5
+BM_Surrogate_mean                               154 ns          149 ns            5
+BM_Surrogate_median                             149 ns          145 ns            5
+BM_Surrogate_stddev                            15.9 ns         10.8 ns            5
+BM_Surrogate_cv                               10.31 %          7.23 %             5
+BM_Depth<fulcrum::control::Depth>_mean      6100407 ns      5953147 ns            5 items_per_second=22.0411M/s
+BM_Depth<fulcrum::control::Depth>_median    5888748 ns      5880735 ns            5 items_per_second=22.2884M/s
+BM_Depth<fulcrum::control::Depth>_stddev     532589 ns       223691 ns            5 items_per_second=792.78k/s
+BM_Depth<fulcrum::control::Depth>_cv           8.73 %          3.76 %             5 items_per_second=3.60%
+BM_Depth<fulcrum::Depth>_mean               3347854 ns      3340444 ns            5 items_per_second=39.3477M/s
+BM_Depth<fulcrum::Depth>_median             3215830 ns      3215397 ns            5 items_per_second=40.7639M/s
+BM_Depth<fulcrum::Depth>_stddev              210983 ns       202207 ns            5 items_per_second=2.26825M/s
+BM_Depth<fulcrum::Depth>_cv                    6.30 %          6.05 %             5 items_per_second=5.76%
