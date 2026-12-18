@@ -68,3 +68,8 @@ if(NOT FULCRUM_SANITIZER)
     fulcrum_set_warnings(fulcrum_allocations)
     add_test(NAME Allocation.HotPaths COMMAND fulcrum_allocations)
 endif()
+
+if(Python3_Interpreter_FOUND)
+    add_test(NAME Research.IndependentReplay COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/reference_check.py" "$<TARGET_FILE:fulcrum>")
+endif()
