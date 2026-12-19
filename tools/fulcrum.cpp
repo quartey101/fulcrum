@@ -18,7 +18,8 @@ using namespace fulcrum;
 constexpr auto usage =
     "Usage:\n"
     "  fulcrum replay TAPE.csv [call|put STRIKE DAYS RATE YIELD VOL]\n"
-    "  fulcrum study TAPE.csv BAND|off|adaptive|cost|interval [FEE_TICKS DELAY_MS]\n"
+    "  fulcrum study TAPE.csv BAND|off|adaptive|cost|interval [FEE_TICKS DELAY_MS [call|put STRIKE "
+    "DAYS RATE YIELD VOL]]\n"
     "  fulcrum itch-day SYMBOL < SESSION.bin\n"
     "  fulcrum itch|itch-legacy SESSION.bin SYMBOL\n"
     "  fulcrum price SPOT call|put STRIKE DAYS RATE YIELD VOL [PREMIUM]\n"
@@ -125,13 +126,14 @@ int main(int argc, char** argv) {
             const auto n = itch_quotes(feed, argv[3], std::cout, command == "itch");
             std::cerr << n << " stock snapshots\n";
         } else if ((command == "replay" && (argc == 3 || argc == 9)) ||
-                   (command == "study" && (argc == 4 || argc == 6))) {
+                   (command == "study" && (argc == 4 || argc == 6 || argc == 12))) {
             std::ifstream input(argv[2]);
             if (!input) throw std::runtime_error("cannot open input tape");
             Strategy config;
             if (command == "study") {
                 const std::string_view band = argv[3];
-                if (argc == 6) {
+                if (argc == 12) config.option = contract(argv + 6, 100);
+                if (argc >= 6) {
                     config.share_fee = integer(argv[4]);
                     config.latency = static_cast<Timestamp>(integer(argv[5])) * 1000000;
                 }

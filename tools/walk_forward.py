@@ -30,8 +30,8 @@ def manifest(path):
     return sessions
 
 
-def evaluate(exe, tape, policy, fee, delay):
-    reader = csv.DictReader(io.StringIO(run(exe, "study", tape, policy, str(fee), str(delay))))
+def evaluate(exe, tape, policy, fee, delay, contract=()):
+    reader = csv.DictReader(io.StringIO(run(exe, "study", tape, policy, str(fee), str(delay), *contract)))
     drawdown = turnover = 0
     flow = False
     last = None
@@ -48,7 +48,7 @@ def evaluate(exe, tape, policy, fee, delay):
     return pnl, drawdown, turnover
 
 
-def walk(days, measure, train, test, penalty):
+def walk(days, measure, train, test, penalty, policies=POLICIES):
     if min(train, test) <= 0 or len(days) < train + test or (len(days)-train) % test:
         raise ValueError("provide a training window and an integral number of test windows")
     if not math.isfinite(penalty) or penalty < 0:
@@ -65,7 +65,7 @@ def walk(days, measure, train, test, penalty):
         def score(policy):
             values = [stats(i, policy) for i in range(start-train, start)]
             return statistics.mean(pnl - penalty*dd for pnl, dd, _ in values)
-        scores = {p: score(p) for p in POLICIES}
+        scores = {p: score(p) for p in policies}
         winner = max(scores, key=scores.get)
         # Freeze one policy before reading any result in this block.
         for i in range(start, start+test):

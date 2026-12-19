@@ -1,0 +1,42 @@
+{
+  "symbol": "AAPL",
+  "trade_date": "2026-01-07",
+  "expiry": "2026-01-09",
+  "model": [
+    "call",
+    "262.50",
+    "2",
+    "0.04",
+    "0",
+    "0.20"
+  ],
+  "counts": {
+    "rows": 74999,
+    "contract": 6758,
+    "invalid_market": 66,
+    "ambiguous": 443,
+    "buy": 1656,
+    "sell": 1950,
+    "excluded_condition": 2643
+  },
+  "source_sha256": "a02504e156db28b3f007d9d25a534e4c88ffd8d24ac43f3bf84885583a3d10b8",
+  "replay_sha256": "f328266c7b89b34a127888ec2bb0a7da08bb143b8db316e8281d27340e0e0c0d",
+  "depth_assumption": 100,
+  "fee_ticks": 2,
+  "clock": "sequence only",
+  "block_width": 300,
+  "trailing_prints": 6,
+  "held_out": 8,
+  "policies": [
+    "10",
+    "0",
+    "30",
+    "adaptive",
+    "cost",
+    "off"
+  ],
+  "selected_pnl": 58.86939,
+  "fixed_pnl": 48.054649,
+  "worst_drawdown": 95.749339,
+  "fixed_worst_drawdown": 16.817653
+}

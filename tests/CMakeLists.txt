@@ -93,3 +93,7 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME Profile.HardwareValidation COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/metal_test.py")
 endif()
+if(Python3_Interpreter_FOUND)
+    add_test(NAME Research.HistoricalOptions COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/options_test.py" "$<TARGET_FILE:fulcrum>")
+endif()
