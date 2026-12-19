@@ -5,13 +5,26 @@ against a market maker, follow its stock hedges, and compare the resulting
 inventory, trading costs and exposure. All activity stays local. There is no
 broker connection or live order routing.
 
-For full-day Nasdaq replay, Linux profiling, a loopback TCP exchange,
-multicore matching and walk-forward evaluation, see the
-[command and protocol guide](docs/scale.md) and [measured results](docs/scale-results.md).
+| Start here | What you can verify |
+|---|---|
+| [Architecture](docs/architecture.md) | Trace one order from TCP through matching, journaling and acknowledgement |
+| [Final measurements](docs/final-results.md) | Compare matching, parallel dispatch, TCP and durable commits |
+| [Historical options](docs/historical-options.md) | Replay AAPL option prints and evaluate held-out hedge policies |
+| [Recovery guide](docs/recovery.md) | Restart from a checkpoint and replay committed batches |
+| [Market data and protocol](docs/scale.md) | Replay a full Nasdaq day and implement a binary client |
+
+On an Apple M1, eight-symbol matching reached **78.21 million requests/s**
+with four workers in a balanced in-process test. A single loopback insert
+took **22.38 µs median** in memory and **252.58 µs** when committing each
+request to disk. The [raw data](docs/measurements/final-build/) separates
+these workloads. Dedicated bare-metal Linux measurements remain unverified.
 
 ## Run the experiment
 
-Use CMake 3.25+, Ninja and a C++20 compiler. The research report uses Python
+Use CMake 3.25+, Ninja and a C++20 compiler. The POSIX exchange links SQLite 3
+and zlib. On Debian or Ubuntu install libsqlite3-dev and zlib1g-dev.
+macOS supplies both with the developer SDK.
+The research report uses Python
 3.9+ with only the standard library. On a fresh checkout the full test build
 fetches pinned versions of GoogleTest and Google Benchmark. Node 18+ enables
 the optional report logic test.
@@ -131,7 +144,9 @@ python3 tools/research.py --tape examples/session.csv --out out/short
 
 The report uses the default contract and accepts a custom tape. The CLI
 `replay` command also accepts a custom contract. Use `study` with an integer
-band or `off` for the default contract. CSV goes to stdout and a short summary
+band or `off` for the default contract. To override the contract supply
+fee ticks and delay in milliseconds, followed by the contract parameters
+as shown in the [AAPL example](docs/historical-options.md). CSV goes to stdout and a short summary
 goes to stderr. Invalid input returns a nonzero exit status.
 
 ## Verification

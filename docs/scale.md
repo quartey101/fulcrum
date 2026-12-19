@@ -76,6 +76,8 @@ requests per batch. Defaults are 0, 4, 1, 1 and 1. Connections are served
 sequentially and share the book until process exit. A client must send
 a full batch before reading the ordered replies. The server drops an
 incomplete batch or unknown protocol version and closes that connection.
+The optional database path and checkpoint interval follow the batch
+argument. See [durable operation](recovery.md) for restart semantics.
 A disconnect after submission can lose acknowledgements. There is no
 retry deduplication, authentication, broker connection or risk gateway.
 
