@@ -26,7 +26,7 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build g++-13 clang-18 libclang-rt-18-dev
+          sudo apt-get install -y ninja-build libsqlite3-dev zlib1g-dev g++-13 clang-18 libclang-rt-18-dev
 
       - name: Select compiler
         run: |

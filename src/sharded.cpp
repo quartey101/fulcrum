@@ -101,6 +101,12 @@ ShardedExchange::ShardedExchange(std::size_t symbols, std::size_t workers, std::
     state = std::make_unique<State>(symbols, workers, max_batch);
 }
 ShardedExchange::~ShardedExchange() = default;
+std::vector<Order> ShardedExchange::snapshot(std::size_t symbol) const {
+    return state->books.at(symbol).snapshot();
+}
+void ShardedExchange::restore(std::size_t symbol, std::span<const Order> orders) {
+    state->books.at(symbol).restore(orders);
+}
 void ShardedExchange::process(std::span<const Request> input, std::span<Reply> output) {
     state->dispatch(input, output);
 }

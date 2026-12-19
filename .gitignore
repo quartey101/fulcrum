@@ -19,3 +19,7 @@ __pycache__/
 /data/
 *.itch
 *.gz
+
+# Local exchange journals and sidecar files
+*.sqlite
+*.sqlite-*

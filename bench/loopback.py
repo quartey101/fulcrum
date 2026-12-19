@@ -4,6 +4,8 @@ import socket
 import struct
 import subprocess
 import time
+import tempfile
+from pathlib import Path
 
 REQUEST = struct.Struct("!BBHIQqI")
 REPLY = struct.Struct("!BBHIQIIqqq")
@@ -90,14 +92,20 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exe")
     parser.add_argument("--rounds", type=int, default=10000)
+    parser.add_argument("--durable", action="store_true",
+                        help="commit each measured request to a temporary journal")
     args = parser.parse_args()
     if args.rounds < 1:
         parser.error("rounds must be positive")
     check_shards(args.exe)
-    with subprocess.Popen([args.exe, "0", "2", "3"], stdout=subprocess.PIPE, text=True) as server:
-        try:
-            exercise(int(server.stdout.readline()), args.rounds)
-            check(server.wait(timeout=10) == 0)
-        finally:
-            if server.poll() is None:
-                server.terminate()
+    with tempfile.TemporaryDirectory() as directory:
+        argv = [args.exe, "0", "2", "3"]
+        if args.durable:
+            argv += ["1", "1", str(Path(directory)/"bench.sqlite"), "1000"]
+        with subprocess.Popen(argv, stdout=subprocess.PIPE, text=True) as server:
+            try:
+                exercise(int(server.stdout.readline()), args.rounds)
+                check(server.wait(timeout=10) == 0)
+            finally:
+                if server.poll() is None:
+                    server.terminate()
