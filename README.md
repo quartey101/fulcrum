@@ -7,6 +7,7 @@ broker connection or live order routing.
 
 | Start here | What you can verify |
 |---|---|
+| [Vantage](docs/vantage.md) | Explore simulated or recorded depth in 3D, review fills and replay ITCH data |
 | [Architecture](docs/architecture.md) | Trace one order from TCP through matching, journaling and acknowledgement |
 | [Final measurements](docs/final-results.md) | Compare matching, parallel dispatch, TCP and durable commits |
 | [Historical options](docs/historical-options.md) | Replay AAPL option prints and evaluate held-out hedge policies |
@@ -48,10 +49,21 @@ cmake --build build/offline
 python3 tools/research.py --build build/offline
 ```
 
+## Vantage market microstructure workspace
+
+Select **Vantage** in the trading desk or open **out/research/Vantage.html**
+directly in a WebGL 2 browser. The included three-instrument session uses
+simulated orders matched by the C++ exchange. For a running local exchange,
+use `python3 vantage/serve.py --open` and select **Connect live**.
+The [guide](docs/vantage.md) covers original ITCH files, recording your own
+sessions, Blender and [performance](docs/vantage.md#measurements).
+
+![Vantage in Blender](vantage/renders/perspective.png)
+
 ## Full research workspace
 
 The quick start above uses a checked-in snapshot of the extended study for
-all six views. It contains summary statistics and model outputs, with no raw
+the six research views. Vantage has its own order recording. It contains summary statistics and model outputs, with no raw
 historical feeds. The replay and four hedge policies are recomputed locally.
 Omit `--evidence` to produce the basic report.
 

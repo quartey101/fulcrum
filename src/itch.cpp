@@ -53,6 +53,12 @@ auto Depth::locate(std::vector<Level>& levels, Price price) {
     return std::lower_bound(levels.begin(), levels.end(), price,
                             [](const Level& level, Price p) { return level.price < p; });
 }
+std::uint64_t Depth::volume(bool buy, Price p) const {
+    const auto& side = buy ? bids : asks;
+    auto it = std::lower_bound(side.begin(), side.end(), p,
+                               [](const Level& l, Price value) { return l.price < value; });
+    return it != side.end() && it->price == p ? it->qty : 0;
+}
 void Depth::add(OrderId id, Display order) {
     auto& levels = order.buy ? bids : asks;
     auto it = locate(levels, order.price);

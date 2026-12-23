@@ -44,3 +44,8 @@ add_executable(fulcrum_sharded sharded.cpp)
 target_link_libraries(fulcrum_sharded PRIVATE fulcrum::core)
 fulcrum_set_warnings(fulcrum_sharded)
 fulcrum_apply_native_arch(fulcrum_sharded)
+
+add_executable(fulcrum_vantage_bench vantage.cpp ../vantage/capture.cpp)
+target_link_libraries(fulcrum_vantage_bench PRIVATE fulcrum::core)
+fulcrum_set_warnings(fulcrum_vantage_bench)
+fulcrum_apply_native_arch(fulcrum_vantage_bench)

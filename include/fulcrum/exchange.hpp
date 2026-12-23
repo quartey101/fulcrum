@@ -24,4 +24,6 @@ struct Reply {
 
 // The caller routes by symbol. IDs are local to that symbol.
 Reply match(Book& book, const Request& request);
+// Replay observers also need each individual maker fill.
+Reply trace_match(Book& book, const Request& request, Execution& execution);
 }  // namespace fulcrum

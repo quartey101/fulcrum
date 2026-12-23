@@ -12,6 +12,7 @@
   <label class="find"><span data-icon="search"></span><input type="search" id="search" aria-label="Search sections" placeholder="Search sections…"></label>
   <nav id="tabs" aria-label="Workspace">
    <button class="navrow" id="tab0" title="Dashboard" aria-label="Dashboard" onclick="tab(0)" aria-pressed="true"><span class="ico" data-icon="grid"></span> Dashboard <span class="go" data-icon="right"></span></button>
+   <button class="navrow" id="vantage" title="Vantage" aria-label="Vantage" onclick="location.hash='vantage'"><span class="ico" data-icon="cube"></span> Vantage <span class="go" data-icon="arrow"></span></button>
    <button class="navrow" id="tab1" title="Portfolio risk" aria-label="Portfolio risk" onclick="tab(1)" hidden><span class="ico" data-icon="shield"></span> Portfolio risk <span class="go" data-icon="right"></span></button>
    <button class="navrow" id="tab2" title="Pricing models" aria-label="Pricing models" onclick="tab(2)" hidden><span class="ico" data-icon="cube"></span> Pricing models <span class="go" data-icon="right"></span></button>
    <button class="navrow" id="tab3" title="Hedge studies" aria-label="Hedge studies" onclick="tab(3)" hidden><span class="ico" data-icon="flask"></span> Hedge studies <span class="go" data-icon="right"></span></button>
@@ -236,4 +237,24 @@ if(data.aggregate.length){
 __CHARTS__
 __PAGES__
 choose(0); tab(0);
+</script>
+<script>
+function openWorkspace(){
+  const active = location.hash === '#vantage';
+  document.querySelector('.shell').hidden = active;
+  if(!active){$('studio')?.remove();return}
+  stop();
+  if($('studio'))return;
+  const frame=document.createElement('iframe');
+  frame.id='studio';frame.title='Vantage';frame.allowFullscreen=true;
+  frame.style='border:none;position:fixed;inset:0;width:100%;height:100%;z-index:1000';
+  const html=new TextDecoder().decode(Uint8Array.from(atob('__VANTAGE__'),c=>c.charCodeAt(0)));
+  frame.srcdoc=location.search==='?stream'? html.replace('<head>','<head><meta name="live">'):html;
+  document.body.append(frame);
+}
+window.addEventListener('message',e=>{
+  if(e.data==='vantage-close'&&e.source===$('studio')?.contentWindow)location.hash='';
+});
+window.addEventListener('hashchange',openWorkspace);
+openWorkspace();
 </script></body></html>

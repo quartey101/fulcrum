@@ -1,0 +1,28 @@
+{
+  "browser": "159.0.8154.113",
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+  "normal": {
+    "frames": 152,
+    "intervals": 121,
+    "fps": 60.00198353664584,
+    "frame_p95_ms": 16.799999999999955,
+    "draws": 6,
+    "triangles": 142192,
+    "js_heap": 19300000
+  },
+  "dense": {
+    "frames": 152,
+    "intervals": 121,
+    "fps": 60.00198353664585,
+    "frame_p95_ms": 16.800000000000182,
+    "draws": 6,
+    "triangles": 329612,
+    "js_heap": 19300000
+  },
+  "latency": {
+    "count": 100,
+    "p50_ms": 14.56005859375,
+    "p95_ms": 21.878173828125,
+    "max_ms": 24.43408203125
+  }
+}

@@ -12,6 +12,8 @@ import subprocess
 import statistics
 import tempfile
 
+from vantage_report import workspace
+
 
 def run(*args):
     result = subprocess.run(args, text=True, capture_output=True)
@@ -146,8 +148,11 @@ def main():
     styles = (here / "dashboard.css").read_text().replace("__FONT__", font)
     market = base64.b64encode((here / "assets/market.png").read_bytes()).decode()
     license_text = (here / "assets/OFL.txt").read_text()
+    viewer = workspace(font)
+    (args.out / "Vantage.html").write_text(viewer)
     template = ((here / "report.html").read_text()
                 .replace("__STYLES__", styles)
+                .replace("__VANTAGE__", base64.b64encode(viewer.encode()).decode())
                 .replace("__MARKET__", market)
                 .replace("__CONTROLS__", (here / "controls.js").read_text())
                 .replace("__PAGES__", (here / "pages.js").read_text())

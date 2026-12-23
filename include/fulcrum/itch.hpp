@@ -42,11 +42,14 @@ struct Top {
 // Capture a snapshot after each applied event. A zeroed top signals loss
 // of a previously valid market in detailed mode.
 class Depth {
+public:
     struct Display {
         bool buy;
         Price price;
         Qty size;
     };
+
+private:
     struct Level {
         Price price;
         std::uint64_t qty;
@@ -61,6 +64,8 @@ class Depth {
 public:
     explicit Depth(std::size_t max_orders = 65536, std::size_t levels_per_side = 8192);
     void apply(const ItchEvent& e);
+    const Display* reference(OrderId id) const { return orders.find(id); }
+    std::uint64_t volume(bool buy, Price price) const;
     bool snapshot(Top& result, bool detailed = true);
 };
 

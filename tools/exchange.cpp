@@ -8,10 +8,12 @@
 #include <cerrno>
 #include <charconv>
 #include <csignal>
+#include <cstdlib>
 #include <iostream>
 #include <system_error>
 #include <vector>
 
+#include "../vantage/capture.hpp"
 #include "journal.hpp"
 
 namespace {
@@ -50,7 +52,8 @@ bool transfer(int fd, std::array<unsigned char, N>& buffer, bool writing) {
 }
 
 // Network byte order, no native struct layout or unaligned accesses.
-void serve(int fd, ShardedExchange& engine, unsigned batch, Journal* journal) {
+void serve(int fd, ShardedExchange& engine, unsigned batch, Journal* journal,
+           vantage::Capture* capture) {
     int yes = 1;
     timeval timeout{30, 0};
     if (setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof yes) ||
@@ -69,6 +72,7 @@ void serve(int fd, ShardedExchange& engine, unsigned batch, Journal* journal) {
         }
         if (journal) journal->append(frames);
         engine.process(requests, replies);
+        if (capture) capture->publish(requests, replies);
         if (journal) journal->checkpoint(engine);
         for (unsigned i = 0; i < batch; ++i) {
             const auto& bytes = frames[i];
@@ -110,6 +114,9 @@ int main(int argc, char** argv) {
         if (argc > 6)
             journal = std::make_unique<Journal>(argv[6], symbols, batch,
                                                 argc > 7 ? number(argv[7], 1000000) : 1000, engine);
+        std::unique_ptr<vantage::Capture> capture;
+        if (const auto* path = std::getenv("FULCRUM_VANTAGE"))
+            capture = std::make_unique<vantage::Capture>(path, engine, symbols);
         std::signal(SIGPIPE, SIG_IGN);
         Socket server(socket(AF_INET, SOCK_STREAM, 0));
         sockaddr_in addr{};
@@ -123,7 +130,7 @@ int main(int argc, char** argv) {
         std::cout << ntohs(addr.sin_port) << std::endl;
         for (unsigned i = 0; i < sessions; ++i) {
             Socket client(accept(server.fd, nullptr, nullptr));
-            serve(client.fd, engine, batch, journal.get());
+            serve(client.fd, engine, batch, journal.get(), capture.get());
         }
         if (journal) journal->checkpoint(engine, true);
     } catch (const std::exception& e) {

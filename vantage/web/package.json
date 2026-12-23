@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "scripts": {
+    "bundle": "esbuild imports.js --bundle --minify --format=iife --global-name=V3 --outfile=../assets/three.min.js --legal-comments=inline"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "playwright-core": "1.56.1",
+    "prettier": "3.6.2"
+  }
+}

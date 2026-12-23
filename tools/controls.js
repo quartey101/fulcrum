@@ -38,14 +38,15 @@ function search(){
    $('tab'+i).hidden=!match;
    if(match)n++;
  });
- $('empty').hidden=n!==0;
+ $('vantage').hidden=!'vantage'.includes(term);
+ $('empty').hidden=n!==0||!$('vantage').hidden;
 }
 $('search').oninput=search;
 $('search').onkeydown=e=>{
  if(e.key==='Escape'){$('search').value='';search()}
  if(e.key==='Enter'){
    const i=sections.findIndex((_,j)=>!$('tab'+j).hidden);
-   if(i>=0)tab(i);
+   if(i>=0)tab(i);else if(!$("vantage").hidden)location.hash="vantage";
  }
 };
 function tab(i){

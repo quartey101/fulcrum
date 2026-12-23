@@ -1,9 +1,11 @@
 #include "fulcrum/exchange.hpp"
 
 namespace fulcrum {
-Reply match(Book& book, const Request& r) {
+template <class Observer>
+static Reply apply_request(Book& book, const Request& r, Observer observe) {
     Reply reply;
     auto record = [&](const Execution& execution) {
+        observe(execution);
         for (const auto& fill : execution.fills) {
             reply.traded += fill.qty;
             reply.last = fill.price;
@@ -39,5 +41,14 @@ Reply match(Book& book, const Request& r) {
     reply.bid = book.best(Side::Buy);
     reply.ask = book.best(Side::Sell);
     return reply;
+}
+
+Reply match(Book& book, const Request& r) {
+    return apply_request(book, r, [](const Execution&) {});
+}
+
+Reply trace_match(Book& book, const Request& r, Execution& execution) {
+    execution = {};
+    return apply_request(book, r, [&](const Execution& result) { execution = result; });
 }
 }  // namespace fulcrum

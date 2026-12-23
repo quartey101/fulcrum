@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vantage · Fulcrum</title><style>__CSS__</style></head>
+<body>
+<header>
+  <button id="back" aria-label="Back to Fulcrum" title="Trading desk">
+    <svg width="30" height="30" viewBox="0 0 32 32"><path d="M3 26 13 5h6L9 26Z" fill="#fff"/><path fill="#ffa01c" d="M21 5h9l-2.7 5H18.5ZM17 13h8l-2.5 5h-8zM13 21h5l-2.5 5h-5z"/></svg>
+    Fulcrum <span> / </span></button><h1>Vantage</h1>
+  <div class="space"></div><span id="status">Simulated replay</span>
+  <button id="load">Open recording</button><input id="file" hidden type="file" accept=".ndjson,.jsonl">
+  <button id="live" hidden>Connect live</button><button id="settings" title="Display settings" aria-label="Display settings"><svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M2 7h6m4 0h10M2 17h10m4 0h6"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></svg></button>
+</header>
+<main>
+  <div id="error" hidden role="alert"></div>
+  <div class="stats">
+    <label>Instrument<select id="symbol"></select></label>
+    <div>Mid-price<strong id="mid"></strong></div>
+    <div>Spread<strong id="spread"></strong></div>
+    <div>Bid depth<strong id="bid" class="buy"></strong></div>
+    <div>Ask depth<strong id="ask" class="sell"></strong></div>
+    <div title="Net displayed volume divided by total displayed volume">Imbalance<strong id="imb"></strong></div>
+    <div title="Requests observed over the preceding one second">Order rate<strong id="rate"></strong></div>
+  </div>
+  <nav id="modes"><button>Landscape</button><button>Heatmap</button><button>Executions</button><button>Market impact</button><button>Order flow</button></nav>
+  <div class="layout">
+    <section id="stage">
+      <div class="bar"><h2 id="title"></h2><div class="space"></div>
+      <button id="angle">3D</button><button id="top">Top</button>
+      <button id="reset" title="Reset camera" aria-label="Reset camera">↺</button>
+      <button id="full" title="Fullscreen" aria-label="Fullscreen">⛶</button></div>
+      <div id="key"></div>
+      <div id="impact" hidden><select id="side" aria-label="Simulated side"><option value="1">Buy</option><option value="-1">Sell</option></select><input type="number" id="size" aria-label="Simulated shares" min="1" max="100000000" value="1200"><span id="cost"></span></div>
+      <div id="plot"><div id="labels"></div><div id="tip" hidden></div></div>
+      <div class="base"><span id="scale"></span><span id="hint">Drag to orbit · Right drag to pan · Scroll to zoom</span></div>
+    </section>
+    <section id="depth"><div class="bar"><h2>Market depth</h2><span id="units">Shares</span></div><div id="ladder"></div></section>
+    <section id="events"><div class="bar"><h2>Order events</h2><span id="seq"></span></div>
+    <div id="list"></div><div id="detail"></div></section>
+    <section id="timeline">
+      <div class="bar"><h2>Session replay</h2><span id="elapsed"></span><div class="space"></div><span id="cursor"></span></div>
+      <div id="timelineTrack"><canvas id="hist"></canvas><input aria-label="Event timeline" id="scrub" type="range" min="0" step="1"></div>
+      <div class="transport">
+        <button id="first" title="Rewind" aria-label="Rewind">|◀</button>
+        <button id="prev" title="Previous event" aria-label="Previous event">‹</button>
+        <button id="play" aria-label="Play">▶</button>
+        <button id="next" title="Next event" aria-label="Next event">›</button>
+        <button id="last" title="Latest event" aria-label="Latest event">▶|</button>
+        <select id="speed" aria-label="Playback speed"><option>0.25×</option><option>0.5×</option><option selected>1×</option><option>2×</option><option>4×</option><option>10×</option></select>
+        <div class="space"></div><button id="inspect">Inspect event ↗</button>
+      </div>
+    </section>
+  </div>
+  <footer id="footer"></footer>
+</main>
+<dialog id="options"><form method="dialog"><div class="bar"><h2>Display settings</h2><button>Done</button></div>
+<label>Time samples<select id="samples"><option>16</option><option selected>30</option><option>48</option><option>72</option></select></label>
+<label>Levels per side<select id="levels"><option>5</option><option selected>12</option><option>24</option><option>48</option></select></label>
+<label>Events per sample<select id="stride"><option>1</option><option>2</option><option selected>4</option><option>8</option></select></label>
+<label>Lighting<input type="range" min="20" max="180" value="100" id="light"></label>
+<label>Mid-price trajectory<input type="checkbox" checked id="trail"></label>
+<label>Axis labels<input type="checkbox" checked id="axes"></label>
+<p>The horizontal axis uses event sequence. Hover for elapsed time. Price runs across the deck. The raised midpoint and fill markers use price and sequence only. Height represents shares.</p>
+<button type="button" id="sample">Return to sample</button>
+</form></dialog>
+<dialog id="info"><form method="dialog"><div class="bar"><h2>Event details</h2><button>Done</button></div><div id="report"></div></form></dialog>
+<script type="application/x-ndjson" id="seed">__SEED__</script>
+<script>__THREE__</script><script>
+const platform='__GLB__';
+__TAPE__
+__RENDER__
+__APP__
+</script></body></html>
